@@ -1,0 +1,2147 @@
+===== LOGIN.tsx =====
+
+import { useState, type FormEvent } from "react";
+
+import {
+  Link,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
+
+import {
+  ArrowRight,
+  GraduationCap,
+  ShieldCheck,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  LoaderCircle,
+} from "lucide-react";
+
+import { supabase } from "../../lib/supabase";
+
+interface LoginLocationState {
+  from?: {
+    pathname?: string;
+  };
+}
+
+export default function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const routeState =
+    location.state as LoginLocationState | null;
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail || !password) {
+      setError("Please enter your email and password.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      // Authenticate using Supabase Auth.
+      const { data, error: authError } =
+        await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+
+      if (authError || !data.user) {
+        throw new Error(
+          "Invalid email or password. Please try again.",
+        );
+      }
+
+      // Retrieve the authenticated user's database profile.
+      const { data: profile, error: profileError } =
+        await supabase
+          .from("profiles")
+          .select(
+            "id, role, account_status, verification_reason",
+          )
+          .eq("id", data.user.id)
+          .single();
+
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+
+        throw new Error(
+          "Your CampusFlow profile could not be found. Contact administration.",
+        );
+      }
+
+      // Prevent restricted accounts from accessing the portal.
+      if (profile.account_status !== "active") {
+        await supabase.auth.signOut();
+
+        throw new Error(
+          profile.verification_reason ||
+            "Your account is currently restricted. Please contact college administration.",
+        );
+      }
+
+      // Determine the correct portal.
+      const isStudent = profile.role === "student";
+
+      if (
+        !isStudent &&
+        ![
+          "admin",
+          "faculty",
+          "hackathon-head",
+          "resource-manager",
+          "verification-admin",
+        ].includes(profile.role)
+      ) {
+        await supabase.auth.signOut();
+
+        throw new Error(
+          "Your account does not have an authorized CampusFlow role.",
+        );
+      }
+
+      const defaultDestination = isStudent
+        ? "/student/dashboard"
+        : "/admin/overview";
+
+      const requestedPath =
+        routeState?.from?.pathname;
+
+      const destination =
+        requestedPath &&
+        (isStudent
+          ? requestedPath.startsWith("/student")
+          : requestedPath.startsWith("/admin"))
+          ? requestedPath
+          : defaultDestination;
+
+      navigate(destination, { replace: true });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to sign in. Please try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen bg-[#F4F6FA]">
+      <section className="flex w-full items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md">
+
+          {/* Brand */}
+
+          <Link
+            to="/"
+            className="mb-8 flex items-center justify-center gap-3"
+          >
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white">
+              <GraduationCap size={25} />
+            </div>
+
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">
+                CampusFlow
+              </h1>
+
+              <p className="text-[10px] tracking-[1.5px] text-slate-400">
+                YOUR CAMPUS. CONNECTED.
+              </p>
+            </div>
+          </Link>
+
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/50 sm:p-8">
+
+            {/* Heading */}
+
+            <div className="mb-7">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <LockKeyhole size={23} />
+              </div>
+
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+                Welcome back
+              </h2>
+
+              <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                Sign in to continue to your CampusFlow account.
+              </p>
+            </div>
+
+            {/* Login Form */}
+
+            <form
+              onSubmit={handleLogin}
+              className="space-y-5"
+            >
+              <label className="block">
+                <span className="mb-2 block text-xs font-semibold text-slate-700">
+                  Email address
+                </span>
+
+                <div className="relative">
+                  <Mail
+                    size={17}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      setError("");
+                    }}
+                    placeholder="Enter your registered email"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                  />
+                </div>
+              </label>
+
+              <label className="block">
+                <span className="mb-2 block text-xs font-semibold text-slate-700">
+                  Password
+                </span>
+
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      setError("");
+                    }}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    required
+                    className="min-h-12 w-full rounded-xl border border-slate-200 px-3 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowPassword((value) => !value)
+                    }
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 hover:text-slate-700"
+                  >
+                    {showPassword ? (
+                      <EyeOff size={17} />
+                    ) : (
+                      <Eye size={17} />
+                    )}
+                  </button>
+                </div>
+              </label>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loading ? (
+                  <>
+                    <LoaderCircle
+                      size={17}
+                      className="animate-spin"
+                    />
+                    Signing in...
+                  </>
+                ) : (
+                  <>
+                    Sign in to CampusFlow
+                    <ArrowRight size={17} />
+                  </>
+                )}
+              </button>
+            </form>
+
+            {/* Security Information */}
+
+            <div className="mt-6 rounded-xl border border-blue-100 bg-blue-50 p-4">
+              <div className="flex items-center gap-2 text-blue-800">
+                <ShieldCheck size={17} />
+
+                <span className="text-xs font-bold">
+                  Secure account authentication
+                </span>
+              </div>
+
+              <p className="mt-2 text-[11px] leading-relaxed text-blue-700">
+                CampusFlow uses Supabase authentication to
+                securely manage your account and sessions.
+              </p>
+            </div>
+
+            {/* Error */}
+
+            {error && (
+              <div
+                role="alert"
+                className="mt-5 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-xs leading-relaxed text-red-700"
+              >
+                {error}
+              </div>
+            )}
+          </div>
+
+          <p className="mt-6 text-center text-xs text-slate-500">
+            Don't have a student account?{" "}
+
+            <Link
+              to="/register"
+              className="font-semibold text-blue-600 hover:text-blue-800"
+            >
+              Create an account
+            </Link>
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+===== REGISTER.tsx =====
+import {
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+
+import { useNavigate } from "react-router-dom";
+
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  GraduationCap,
+  UserRound,
+  Smartphone,
+  Camera,
+  CreditCard,
+  BookOpen,
+  ShieldCheck,
+  UploadCloud,
+  ImagePlus,
+  LoaderCircle,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  type LucideIcon,
+} from "lucide-react";
+
+import type {
+  AcademicYear,
+  Course,
+  RegistrationFormData,
+} from "../../types/auth";
+
+import {
+  verifyDemoOtp,
+  isStrongPassword,
+} from "../../lib/auth";
+
+import { supabase } from "../../lib/supabase";
+
+import { useAuth } from "../../contexts/AuthContext";
+
+// =====================================================
+// CONSTANTS
+// =====================================================
+
+const DOCUMENT_BUCKET = "student-documents";
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+
+const ALLOWED_FILE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
+const initialForm: RegistrationFormData = {
+  firstName: "",
+  middleName: "",
+  lastName: "",
+  phone: "",
+  email: "",
+  otpVerified: false,
+  password: "",
+  academicYear: "",
+  course: "",
+  customCourse: "",
+  profilePhotoName: "",
+  collegeIdFileName: "",
+};
+
+const steps = [
+  { number: 1, label: "Personal", icon: UserRound },
+  { number: 2, label: "Verify", icon: Smartphone },
+  { number: 3, label: "Password", icon: LockKeyhole },
+  { number: 4, label: "Identity", icon: Camera },
+  { number: 5, label: "Academic", icon: BookOpen },
+];
+
+// =====================================================
+// NAME HELPERS
+// =====================================================
+
+function sanitizeName(value: string): string {
+  return value.replace(/[^\p{L}\p{M}\s'’-]/gu, "");
+}
+
+function isValidPersonName(
+  value: string,
+  required = false,
+): boolean {
+  const name = value.trim();
+
+  if (!name) {
+    return !required;
+  }
+
+  return /^[\p{L}\p{M}]+(?:[ '-’][\p{L}\p{M}]+)*$/u.test(name);
+}
+
+// =====================================================
+// DOCUMENT UPLOAD HELPER
+// =====================================================
+
+async function uploadStudentDocument(
+  userId: string,
+  file: File,
+  folder: "profile-photo" | "college-id",
+): Promise<string> {
+  const safeFileName = file.name.replace(
+    /[^a-zA-Z0-9._-]/g,
+    "_",
+  );
+
+  const filePath = [
+    userId,
+    folder,
+    `${crypto.randomUUID()}-${safeFileName}`,
+  ].join("/");
+
+  const { data, error } = await supabase.storage
+    .from(DOCUMENT_BUCKET)
+    .upload(filePath, file, {
+      cacheControl: "3600",
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (error) {
+    throw new Error(
+      `Unable to upload ${
+        folder === "profile-photo"
+          ? "profile photograph"
+          : "college ID"
+      }: ${error.message}`,
+    );
+  }
+
+  return data.path;
+}
+
+// =====================================================
+// UPLOAD CARD
+// =====================================================
+
+interface UploadCardProps {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  preview: string;
+  fileName: string;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onRemove: () => void;
+}
+
+function UploadCard({
+  title,
+  description,
+  icon: Icon,
+  preview,
+  fileName,
+  onChange,
+  onRemove,
+}: UploadCardProps) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="flex items-start gap-3">
+        <div className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
+          <Icon size={20} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold text-slate-800">
+            {title}
+          </h3>
+
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+            {description}
+          </p>
+        </div>
+      </div>
+
+      {preview ? (
+        <div className="mt-4">
+          <img
+            src={preview}
+            alt={title}
+            className="h-36 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain"
+          />
+
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <p className="truncate text-xs text-slate-500">
+              {fileName}
+            </p>
+
+            <button
+              type="button"
+              onClick={onRemove}
+              className="shrink-0 text-xs font-semibold text-red-600 hover:text-red-800"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <label className="mt-4 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-center transition hover:border-blue-400 hover:bg-blue-50/50">
+          <UploadCloud
+            size={25}
+            className="text-slate-400"
+          />
+
+          <span className="mt-2 text-xs font-semibold text-slate-700">
+            Choose image
+          </span>
+
+          <span className="mt-1 text-[10px] text-slate-400">
+            JPG, PNG or WEBP · Max 5 MB
+          </span>
+
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={onChange}
+            className="sr-only"
+          />
+        </label>
+      )}
+    </div>
+  );
+}
+
+// =====================================================
+// REGISTRATION COMPONENT
+// =====================================================
+
+export default function Register() {
+  const navigate = useNavigate();
+
+  const { refreshProfile } = useAuth();
+
+  // Form state
+  const [step, setStep] = useState(1);
+
+  const [form, setForm] =
+    useState<RegistrationFormData>(initialForm);
+
+  // OTP and password state
+  const [otp, setOtp] = useState("");
+
+  const [confirmPassword, setConfirmPassword] =
+    useState("");
+
+  const [showPassword, setShowPassword] =
+    useState(false);
+
+  const [showConfirmPassword, setShowConfirmPassword] =
+    useState(false);
+
+  // Errors and loading
+  const [error, setError] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+
+  const [redirecting, setRedirecting] = useState(false);
+
+  // Image previews
+  const [photoPreview, setPhotoPreview] =
+    useState("");
+
+  const [idPreview, setIdPreview] =
+    useState("");
+
+  // Actual files required for Supabase Storage
+  const [photoFile, setPhotoFile] =
+    useState<File | null>(null);
+
+  const [collegeIdFile, setCollegeIdFile] =
+    useState<File | null>(null);
+
+  // Release temporary preview URLs.
+  useEffect(() => {
+    return () => {
+      if (photoPreview) {
+        URL.revokeObjectURL(photoPreview);
+      }
+
+      if (idPreview) {
+        URL.revokeObjectURL(idPreview);
+      }
+    };
+  }, [photoPreview, idPreview]);
+
+  // ===================================================
+  // FORM HELPERS
+  // ===================================================
+
+  function updateField<K extends keyof RegistrationFormData>(
+    field: K,
+    value: RegistrationFormData[K],
+  ) {
+    setForm((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+
+    setError("");
+  }
+
+  function goBack() {
+    if (submitting) return;
+
+    setError("");
+
+    setStep((previous) =>
+      Math.max(1, previous - 1),
+    );
+  }
+
+  // ===================================================
+  // STEP 1 — PERSONAL INFORMATION VALIDATION
+  // ===================================================
+
+  function validatePersonalDetails(): boolean {
+    const firstName = form.firstName.trim();
+    const middleName = form.middleName.trim();
+    const lastName = form.lastName.trim();
+
+    const phone = form.phone.trim();
+    const email = form.email.trim().toLowerCase();
+
+    if (!firstName || !lastName || !phone || !email) {
+      setError(
+        "Please complete all required personal details.",
+      );
+      return false;
+    }
+
+    if (
+      !isValidPersonName(firstName, true) ||
+      !isValidPersonName(middleName) ||
+      !isValidPersonName(lastName, true)
+    ) {
+      setError(
+        "Names can contain letters, spaces, hyphens and apostrophes only.",
+      );
+      return false;
+    }
+
+    if (!/^\d{10}$/.test(phone)) {
+      setError(
+        "Enter a valid 10-digit Indian mobile number.",
+      );
+      return false;
+    }
+
+    if (!/^[a-zA-Z0-9._%+-]+@gmail\.com$/i.test(email)) {
+      setError(
+        "Only valid Gmail addresses ending in @gmail.com are accepted.",
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  // ===================================================
+  // STEP 2 — DEMO OTP VERIFICATION
+  // ===================================================
+
+  function handleOtpVerification(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (!verifyDemoOtp(otp)) {
+      setError("Incorrect OTP. Please try again.");
+      return;
+    }
+
+    updateField("otpVerified", true);
+
+    setOtp("");
+    setStep(3);
+    setError("");
+  }
+
+  // ===================================================
+  // STEP 3 — PASSWORD VALIDATION
+  // ===================================================
+
+  function handlePasswordContinue() {
+    if (!isStrongPassword(form.password)) {
+      setError(
+        "Use at least 8 characters with uppercase, lowercase, a number and a special character.",
+      );
+      return;
+    }
+
+    if (form.password !== confirmPassword) {
+      setError("Your passwords do not match.");
+      return;
+    }
+
+    setError("");
+    setStep(4);
+  }
+
+  // ===================================================
+  // STEP 4 — FILE VALIDATION AND PREVIEWS
+  // ===================================================
+
+  function handleFile(
+    event: ChangeEvent<HTMLInputElement>,
+    type: "photo" | "collegeId",
+  ) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (!ALLOWED_FILE_TYPES.includes(file.type)) {
+      setError(
+        "Please select a JPG, PNG or WEBP image.",
+      );
+
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setError(
+        "Image must be smaller than 5 MB.",
+      );
+
+      event.target.value = "";
+      return;
+    }
+
+    const preview = URL.createObjectURL(file);
+
+    if (type === "photo") {
+      setPhotoPreview((previous) => {
+        if (previous) URL.revokeObjectURL(previous);
+        return preview;
+      });
+
+      setPhotoFile(file);
+
+      updateField("profilePhotoName", file.name);
+    } else {
+      setIdPreview((previous) => {
+        if (previous) URL.revokeObjectURL(previous);
+        return preview;
+      });
+
+      setCollegeIdFile(file);
+
+      updateField("collegeIdFileName", file.name);
+    }
+
+    event.target.value = "";
+  }
+
+  // ===================================================
+  // STEP 5 — SUPABASE REGISTRATION
+  // ===================================================
+
+  async function completeRegistration() {
+    if (!form.otpVerified) {
+      setError(
+        "Please complete phone verification first.",
+      );
+      return;
+    }
+
+    if (!photoFile || !collegeIdFile) {
+      setError(
+        "Please select both your profile photograph and college ID.",
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+
+    const uploadedPaths: string[] = [];
+
+    try {
+      const normalizedEmail =
+        form.email.trim().toLowerCase();
+
+      const normalizedPhone =
+        `+91${form.phone.trim()}`;
+
+      // -----------------------------------------------
+      // 1. CHECK EXISTING SESSION
+      // -----------------------------------------------
+
+      const {
+        data: sessionData,
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError) {
+        throw new Error(sessionError.message);
+      }
+
+      let user = sessionData.session?.user ?? null;
+
+      // -----------------------------------------------
+      // 2. CREATE OR RESUME AUTH ACCOUNT
+      // -----------------------------------------------
+
+      if (user) {
+        if (user.email?.toLowerCase() !== normalizedEmail) {
+          throw new Error(
+            "Another account is signed in. Sign out before registering this email.",
+          );
+        }
+
+        const {
+          data: existingProfile,
+          error: lookupError,
+        } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (lookupError) {
+          throw new Error(
+            `Unable to check your profile: ${lookupError.message}`,
+          );
+        }
+
+        if (
+          existingProfile &&
+          existingProfile.role !== "student"
+        ) {
+          throw new Error(
+            "This account is not a student account.",
+          );
+        }
+      } else {
+        // Normal first-time registration.
+        const {
+          data,
+          error: signUpError,
+        } = await supabase.auth.signUp({
+          email: normalizedEmail,
+          password: form.password,
+          options: {
+            data: {
+              first_name: form.firstName.trim(),
+              middle_name: form.middleName.trim(),
+              last_name: form.lastName.trim(),
+              phone: normalizedPhone,
+            },
+          },
+        });
+
+        if (signUpError) {
+          throw new Error(
+            `Account creation failed: ${signUpError.message}`,
+          );
+        }
+
+        if (!data.user) {
+          throw new Error(
+            "Supabase did not return a user account.",
+          );
+        }
+
+        let activeSession = data.session;
+
+        // Check persisted session if signup didn't return one.
+        if (!activeSession) {
+          const {
+            data: refreshedData,
+            error: refreshedError,
+          } = await supabase.auth.getSession();
+
+          if (refreshedError) {
+            throw new Error(refreshedError.message);
+          }
+
+          activeSession = refreshedData.session;
+        }
+
+        // Retry using normal password authentication.
+        if (!activeSession) {
+          const {
+            data: loginData,
+            error: loginError,
+          } = await supabase.auth.signInWithPassword({
+            email: normalizedEmail,
+            password: form.password,
+          });
+
+          if (loginError) {
+            throw new Error(
+              `Account may have been created, but login failed: ${loginError.message}`,
+            );
+          }
+
+          activeSession = loginData.session;
+        }
+
+        if (!activeSession) {
+          throw new Error(
+            "Supabase did not create an active session. Check your email confirmation settings.",
+          );
+        }
+
+        user = activeSession.user;
+      }
+
+      if (!user) {
+        throw new Error(
+          "Unable to establish your Supabase account session.",
+        );
+      }
+
+      // -----------------------------------------------
+      // 3. VERIFY PROFILE
+      // -----------------------------------------------
+
+      const {
+        data: profile,
+        error: profileLookupError,
+      } = await supabase
+        .from("profiles")
+        .select(
+          "id, role, profile_photo_path, college_id_file_path",
+        )
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profileLookupError) {
+        throw new Error(
+          `Unable to retrieve your student profile: ${profileLookupError.message}`,
+        );
+      }
+
+      if (!profile) {
+        throw new Error(
+          "Your Auth account exists, but its CampusFlow profile was not created. Contact administration before trying another email.",
+        );
+      }
+
+      if (profile.role !== "student") {
+        throw new Error(
+          "Only student accounts can use student registration.",
+        );
+      }
+
+      // -----------------------------------------------
+      // 4. UPLOAD PROFILE PHOTOGRAPH
+      // -----------------------------------------------
+
+      let profilePhotoPath =
+        profile.profile_photo_path as string | null;
+
+      if (!profilePhotoPath) {
+        profilePhotoPath = await uploadStudentDocument(
+          user.id,
+          photoFile,
+          "profile-photo",
+        );
+
+        uploadedPaths.push(profilePhotoPath);
+      }
+
+      // -----------------------------------------------
+      // 5. UPLOAD COLLEGE ID
+      // -----------------------------------------------
+
+      let collegeIdPath =
+        profile.college_id_file_path as string | null;
+
+      if (!collegeIdPath) {
+        collegeIdPath = await uploadStudentDocument(
+          user.id,
+          collegeIdFile,
+          "college-id",
+        );
+
+        uploadedPaths.push(collegeIdPath);
+      }
+
+      // -----------------------------------------------
+      // 6. SAVE PROFILE DETAILS
+      // -----------------------------------------------
+
+      const {
+        data: savedProfile,
+        error: updateError,
+      } = await supabase
+        .from("profiles")
+        .update({
+          first_name: form.firstName.trim(),
+          middle_name: form.middleName.trim(),
+          last_name: form.lastName.trim(),
+
+          phone: normalizedPhone,
+
+          academic_year: form.academicYear,
+          course: form.course,
+
+          custom_course:
+            form.course === "Other"
+              ? form.customCourse.trim()
+              : null,
+
+          profile_photo_path: profilePhotoPath,
+          college_id_file_path: collegeIdPath,
+
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id)
+        .select("id")
+        .single();
+
+      if (updateError || !savedProfile) {
+        throw new Error(
+          `Your Auth account exists, but the profile could not be saved: ${
+            updateError?.message ?? "No profile was updated."
+          }`,
+        );
+      }
+
+      // -----------------------------------------------
+      // 7. REFRESH AUTH CONTEXT
+      // -----------------------------------------------
+
+      await refreshProfile();
+
+      // -----------------------------------------------
+      // 8. REGISTRATION SUCCESS
+      // -----------------------------------------------
+
+      setForm((previous) => ({
+        ...previous,
+        password: "",
+      }));
+
+      setConfirmPassword("");
+      setOtp("");
+
+      setStep(6);
+    } catch (err) {
+      console.error(
+        "CampusFlow registration error:",
+        err,
+      );
+
+      // Remove only files created during this failed attempt.
+      if (uploadedPaths.length > 0) {
+        const {
+          error: cleanupError,
+        } = await supabase.storage
+          .from(DOCUMENT_BUCKET)
+          .remove(uploadedPaths);
+
+        if (cleanupError) {
+          console.error(
+            "Document cleanup error:",
+            cleanupError,
+          );
+        }
+      }
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Registration failed. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // ===================================================
+  // ACADEMIC INFORMATION VALIDATION
+  // ===================================================
+
+  function handleAcademicContinue() {
+    if (!form.academicYear || !form.course) {
+      setError(
+        "Please select your academic year and course.",
+      );
+      return;
+    }
+
+    if (
+      form.course === "Other" &&
+      !form.customCourse.trim()
+    ) {
+      setError(
+        "Please enter your course or branch.",
+      );
+      return;
+    }
+
+    if (!photoFile || !collegeIdFile) {
+      setError(
+        "Please upload both your profile photograph and college ID.",
+      );
+      return;
+    }
+
+    if (!form.otpVerified) {
+      setError(
+        "Please complete phone verification first.",
+      );
+      return;
+    }
+
+    void completeRegistration();
+  }
+
+  // ===================================================
+  // DASHBOARD REDIRECT
+  // ===================================================
+
+  async function continueToPortal() {
+    if (redirecting) return;
+
+    setError("");
+    setRedirecting(true);
+
+    try {
+      // 1. Confirm persisted Supabase session.
+      const {
+        data: sessionData,
+        error: sessionError,
+      } = await supabase.auth.getSession();
+
+      if (sessionError) {
+        throw sessionError;
+      }
+
+      const session = sessionData.session;
+
+      if (!session) {
+        navigate("/login", {
+          replace: true,
+          state: {
+            from: "/student/dashboard",
+          },
+        });
+
+        return;
+      }
+
+      // 2. Verify the database profile and account status.
+      const {
+        data: profile,
+        error: profileError,
+      } = await supabase
+        .from("profiles")
+        .select("id, role, account_status")
+        .eq("id", session.user.id)
+        .single();
+
+      if (profileError) {
+        throw new Error(
+          `Unable to load your student profile: ${profileError.message}`,
+        );
+      }
+
+      if (profile.role !== "student") {
+        throw new Error(
+          "This account does not have student access.",
+        );
+      }
+
+      if (profile.account_status !== "active") {
+        throw new Error(
+          "Your account is not active. Please contact college administration.",
+        );
+      }
+
+      // 3. Refresh AuthContext before entering protected route.
+      await refreshProfile();
+
+      // 4. Navigate through React Router.
+      navigate("/student/dashboard", {
+        replace: true,
+      });
+    } catch (err) {
+      console.error(
+        "CampusFlow dashboard redirect error:",
+        err,
+      );
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to open the student dashboard.",
+      );
+    } finally {
+      setRedirecting(false);
+    }
+  }
+
+  // ===================================================
+  // REGISTRATION SUCCESS SCREEN
+  // ===================================================
+
+  if (step === 6) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F4F6FA] px-4 py-10 dark:bg-[#0b1220]">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-xl shadow-slate-200/50 sm:p-9 dark:border-slate-700 dark:bg-slate-900">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950">
+            <CheckCircle2 size={36} />
+          </div>
+
+          <h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Registration successful!
+          </h1>
+
+          <p className="mt-3 text-sm leading-relaxed text-slate-500">
+            Welcome to CampusFlow, {form.firstName}.
+            Your account and registration details have been
+            saved successfully.
+          </p>
+
+          <div className="mt-6 rounded-xl bg-amber-50 p-4 text-left dark:bg-amber-950">
+            <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
+              <ShieldCheck size={17} />
+
+              <span className="text-xs font-semibold">
+                Document verification pending
+              </span>
+            </div>
+
+            <p className="mt-2 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
+              Your uploaded documents will be reviewed by
+              college administration. You can use the portal
+              while verification is pending.
+            </p>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-xs leading-relaxed text-red-700"
+            >
+              {error}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void continueToPortal()}
+            disabled={redirecting}
+            className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {redirecting ? (
+              <>
+                <LoaderCircle
+                  size={17}
+                  className="animate-spin"
+                />
+                Opening student dashboard...
+              </>
+            ) : (
+              <>
+                Enter CampusFlow
+                <ArrowRight size={17} />
+              </>
+            )}
+          </button>
+        </div>
+      </main>
+    );
+  }
+
+  // ===================================================
+  // MAIN REGISTRATION PAGE
+  // ===================================================
+
+  return (
+    <main className="flex min-h-screen bg-[#F4F6FA] dark:bg-[#0b1220]">
+      {/* DESKTOP BRANDING PANEL */}
+
+      <aside className="relative hidden w-[40%] flex-col justify-between overflow-hidden bg-[#173A6B] p-10 text-white lg:flex">
+        <div className="absolute -right-28 top-20 h-80 w-80 rounded-full border-[55px] border-white/[0.05]" />
+
+        <div className="absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-blue-400/10 blur-3xl" />
+
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500">
+            <GraduationCap size={25} />
+          </div>
+
+          <div>
+            <h1 className="text-xl font-bold">
+              CampusFlow
+            </h1>
+
+            <p className="text-[10px] tracking-[1.5px] text-blue-200">
+              YOUR CAMPUS. CONNECTED.
+            </p>
+          </div>
+        </div>
+
+        <div className="relative z-10 max-w-lg">
+          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/10">
+            <GraduationCap size={30} />
+          </div>
+
+          <h2 className="text-4xl font-bold leading-tight tracking-tight">
+            Your campus journey starts here.
+          </h2>
+
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-blue-100/80">
+            Discover opportunities, learn new skills, connect
+            with your campus and build your future — all in
+            one place.
+          </p>
+
+          <div className="mt-8 flex items-center gap-3">
+            <div className="flex -space-x-2">
+              {["A", "S", "M", "R"].map((letter) => (
+                <div
+                  key={letter}
+                  className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#173A6B] bg-blue-400 text-[10px] font-bold text-white"
+                >
+                  {letter}
+                </div>
+              ))}
+            </div>
+
+            <span className="text-xs text-blue-100">
+              Built for your campus community
+            </span>
+          </div>
+        </div>
+
+        <p className="relative z-10 text-[10px] text-blue-200/60">
+          © 2026 CampusFlow · Student ecosystem
+        </p>
+      </aside>
+
+      {/* REGISTRATION SECTION */}
+
+      <section className="flex min-w-0 flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8">
+        <div className="w-full max-w-[530px]">
+          {/* MOBILE BRAND */}
+
+          <div className="mb-7 flex items-center justify-between lg:hidden">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
+                <GraduationCap size={21} />
+              </div>
+
+              <span className="font-bold text-slate-900">
+                CampusFlow
+              </span>
+            </div>
+
+            <span className="text-[10px] text-slate-400">
+              Student registration
+            </span>
+          </div>
+
+          {/* PAGE HEADING */}
+
+          <div className="mb-7">
+            <p className="text-xs font-semibold uppercase tracking-[1.5px] text-blue-600">
+              CREATE YOUR ACCOUNT
+            </p>
+
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+              Join your campus community.
+            </h2>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Complete your profile to access CampusFlow.
+            </p>
+          </div>
+
+          {/* PROGRESS INDICATOR */}
+
+          <div className="mb-8">
+            <div className="flex items-center justify-between">
+              {steps.map((item, index) => {
+                const Icon = item.icon;
+
+                const completed = step > item.number;
+                const active = step === item.number;
+
+                return (
+                  <div
+                    key={item.number}
+                    className="flex flex-1 flex-col items-center gap-2"
+                  >
+                    <div className="flex w-full items-center">
+                      {index > 0 && (
+                        <div
+                          className={`h-0.5 flex-1 ${
+                            completed || active
+                              ? "bg-blue-600"
+                              : "bg-slate-200"
+                          }`}
+                        />
+                      )}
+
+                      <div
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                          completed
+                            ? "border-blue-600 bg-blue-600 text-white"
+                            : active
+                              ? "border-blue-600 bg-blue-50 text-blue-600"
+                              : "border-slate-200 bg-white text-slate-400"
+                        }`}
+                      >
+                        {completed ? (
+                          <Check size={16} />
+                        ) : (
+                          <Icon size={16} />
+                        )}
+                      </div>
+
+                      {index < steps.length - 1 && (
+                        <div
+                          className={`h-0.5 flex-1 ${
+                            completed
+                              ? "bg-blue-600"
+                              : "bg-slate-200"
+                          }`}
+                        />
+                      )}
+                    </div>
+
+                    <span
+                      className={`text-[10px] font-semibold ${
+                        active || completed
+                          ? "text-blue-700"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* FORM CARD */}
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+            {/* =========================================
+                STEP 1 — PERSONAL DETAILS
+            ========================================= */}
+
+            {step === 1 && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+
+                  if (validatePersonalDetails()) {
+                    setStep(2);
+                  }
+                }}
+                className="space-y-5"
+              >
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Personal information
+                  </h3>
+
+                  <p className="mt-1 text-xs text-slate-400">
+                    Tell us a little about yourself.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {[
+                    {
+                      field: "firstName" as const,
+                      label: "First name",
+                      placeholder: "First name",
+                    },
+                    {
+                      field: "middleName" as const,
+                      label: "Middle name",
+                      placeholder: "Middle name",
+                    },
+                    {
+                      field: "lastName" as const,
+                      label: "Last name",
+                      placeholder: "Last name",
+                    },
+                  ].map((item) => (
+                    <label
+                      key={item.field}
+                      className="block"
+                    >
+                      <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        {item.label}
+
+                        {item.field !== "middleName" && (
+                          <span className="text-red-500">
+                            {" "}*
+                          </span>
+                        )}
+                      </span>
+
+                      <input
+                        value={form[item.field]}
+                        onChange={(event) =>
+                          updateField(
+                            item.field,
+                            sanitizeName(event.target.value),
+                          )
+                        }
+                        placeholder={item.placeholder}
+                        required={item.field !== "middleName"}
+                        className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition placeholder:text-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                      />
+                    </label>
+                  ))}
+                </div>
+
+                {/* PHONE NUMBER */}
+
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Phone number <span className="text-red-500">*</span>
+                  </span>
+
+                  <div className="flex gap-2">
+                    <div className="flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">
+                      +91
+                    </div>
+
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      value={form.phone}
+                      onChange={(event) => {
+                        const digits = event.target.value
+                          .replace(/\D/g, "")
+                          .slice(0, 10);
+
+                        setForm((previous) => ({
+                          ...previous,
+                          phone: digits,
+                          otpVerified: false,
+                        }));
+
+                        setError("");
+                      }}
+                      placeholder="10-digit mobile number"
+                      maxLength={10}
+                      minLength={10}
+                      pattern="[0-9]{10}"
+                      required
+                      className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none transition placeholder:text-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                    />
+                  </div>
+
+                  <p className="mt-1.5 text-[10px] text-slate-400">
+                    Enter exactly 10 digits. Country code +91 is added automatically.
+                  </p>
+                </label>
+
+                {/* GMAIL */}
+
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Gmail address <span className="text-red-500">*</span>
+                  </span>
+
+                  <input
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    value={form.email}
+                    onChange={(event) =>
+                      updateField(
+                        "email",
+                        event.target.value.toLowerCase(),
+                      )
+                    }
+                    placeholder="you@gmail.com"
+                    required
+                    className="min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none transition placeholder:text-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                  />
+
+                  <p className="mt-1.5 text-[10px] text-slate-400">
+                    Only Gmail addresses ending in @gmail.com are accepted.
+                  </p>
+                </label>
+
+                <button
+                  type="submit"
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700"
+                >
+                  Continue
+                  <ArrowRight size={17} />
+                </button>
+              </form>
+            )}
+
+            {/* =========================================
+                STEP 2 — OTP
+            ========================================= */}
+
+            {step === 2 && (
+              <form
+                onSubmit={handleOtpVerification}
+                className="space-y-5"
+              >
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                  <Smartphone size={26} />
+                </div>
+
+                <div className="text-center">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Verify your phone number
+                  </h3>
+
+                  <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                    Enter the OTP to verify your number ending in{" "}
+                    {form.phone.slice(-4)}.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-700">
+                    Prototype demo OTP
+                  </p>
+
+                  <p className="mt-1 text-2xl font-bold tracking-[6px] text-amber-900">
+                    123456
+                  </p>
+
+                  <p className="mt-1 text-[10px] text-amber-700">
+                    Simulated verification. No SMS is sent.
+                  </p>
+                </div>
+
+                <label className="block">
+                  <span className="mb-2 block text-center text-xs font-semibold text-slate-700">
+                    Enter verification code
+                  </span>
+
+                  <input
+                    value={otp}
+                    onChange={(event) => {
+                      setOtp(
+                        event.target.value
+                          .replace(/\D/g, "")
+                          .slice(0, 6),
+                      );
+
+                      setError("");
+                    }}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="000000"
+                    maxLength={6}
+                    required
+                    className="min-h-14 w-full rounded-xl border border-slate-200 text-center text-2xl font-bold tracking-[10px] text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={otp.length !== 6}
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                >
+                  Verify and continue
+                  <ArrowRight size={17} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={goBack}
+                  className="flex w-full items-center justify-center gap-2 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800"
+                >
+                  <ArrowLeft size={14} />
+                  Change phone number
+                </button>
+              </form>
+            )}
+
+            {/* =========================================
+                STEP 3 — PASSWORD
+            ========================================= */}
+
+            {step === 3 && (
+              <div className="space-y-5">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                  <LockKeyhole size={26} />
+                </div>
+
+                <div className="text-center">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    Create your password
+                  </h3>
+
+                  <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                    Set a password to secure your CampusFlow account.
+                  </p>
+                </div>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Password
+                  </span>
+
+                  <div className="relative">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={form.password}
+                      onChange={(event) =>
+                        updateField("password", event.target.value)
+                      }
+                      placeholder="Create a strong password"
+                      maxLength={64}
+                      className="min-h-12 w-full rounded-xl border border-slate-200 px-3 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowPassword((value) => !value)
+                      }
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 hover:text-slate-700"
+                    >
+                      {showPassword ? (
+                        <EyeOff size={17} />
+                      ) : (
+                        <Eye size={17} />
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Confirm password
+                  </span>
+
+                  <div className="relative">
+                    <input
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(event) => {
+                        setConfirmPassword(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="Re-enter your password"
+                      maxLength={64}
+                      className="min-h-12 w-full rounded-xl border border-slate-200 px-3 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowConfirmPassword((value) => !value)
+                      }
+                      aria-label={
+                        showConfirmPassword
+                          ? "Hide confirm password"
+                          : "Show confirm password"
+                      }
+                      className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-400 hover:text-slate-700"
+                    >
+                      {showConfirmPassword ? (
+                        <EyeOff size={17} />
+                      ) : (
+                        <Eye size={17} />
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-xs font-semibold text-slate-700">
+                    Password requirements
+                  </p>
+
+                  <ul className="mt-2 space-y-1 text-[11px] text-slate-500">
+                    <li>At least 8 characters</li>
+                    <li>One uppercase letter</li>
+                    <li>One lowercase letter</li>
+                    <li>One number</li>
+                    <li>One special character</li>
+                  </ul>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={goBack}
+                    className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600"
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handlePasswordContinue}
+                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700"
+                  >
+                    Continue
+                    <ArrowRight size={17} />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* =========================================
+                STEP 4 — IDENTITY DOCUMENTS
+            ========================================= */}
+
+            {step === 4 && (
+              <div className="space-y-5">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Identity verification details
+                  </h3>
+
+                  <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                    Upload a photograph and your college ID card.
+                    Admin will review these after registration.
+                  </p>
+                </div>
+
+                <UploadCard
+                  title="Profile photograph"
+                  description="Upload a clear selfie or saved profile photograph."
+                  icon={ImagePlus}
+                  preview={photoPreview}
+                  fileName={form.profilePhotoName}
+                  onChange={(event) =>
+                    handleFile(event, "photo")
+                  }
+                  onRemove={() => {
+                    if (photoPreview) {
+                      URL.revokeObjectURL(photoPreview);
+                    }
+
+                    setPhotoPreview("");
+                    setPhotoFile(null);
+
+                    updateField("profilePhotoName", "");
+                  }}
+                />
+
+                <UploadCard
+                  title="College ID card — front side"
+                  description="Make sure your name and ID details are visible."
+                  icon={CreditCard}
+                  preview={idPreview}
+                  fileName={form.collegeIdFileName}
+                  onChange={(event) =>
+                    handleFile(event, "collegeId")
+                  }
+                  onRemove={() => {
+                    if (idPreview) {
+                      URL.revokeObjectURL(idPreview);
+                    }
+
+                    setIdPreview("");
+                    setCollegeIdFile(null);
+
+                    updateField("collegeIdFileName", "");
+                  }}
+                />
+
+                <div className="flex items-start gap-2 rounded-xl bg-blue-50 p-3">
+                  <ShieldCheck
+                    size={16}
+                    className="mt-0.5 shrink-0 text-blue-600"
+                  />
+
+                  <p className="text-[11px] leading-relaxed text-blue-800">
+                    Your identity documents are stored in a private
+                    bucket and are intended for authorized college
+                    verification staff only.
+                  </p>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={goBack}
+                    className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600"
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!photoFile || !collegeIdFile}
+                    onClick={() => {
+                      setError("");
+                      setStep(5);
+                    }}
+                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                  >
+                    Save and continue
+                    <ArrowRight size={17} />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* =========================================
+                STEP 5 — ACADEMIC DETAILS
+            ========================================= */}
+
+            {step === 5 && (
+              <div className="space-y-5">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    Academic information
+                  </h3>
+
+                  <p className="mt-1 text-xs text-slate-400">
+                    Tell us about your current course and year.
+                  </p>
+                </div>
+
+                {/* ACADEMIC YEAR */}
+
+                <label className="block">
+                  <span className="mb-2 block text-xs font-semibold text-slate-700">
+                    Academic year
+                  </span>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    {(["FY", "SY", "TY"] as AcademicYear[]).map(
+                      (year) => (
+                        <button
+                          key={year}
+                          type="button"
+                          onClick={() =>
+                            updateField("academicYear", year)
+                          }
+                          className={`min-h-12 rounded-xl border text-sm font-semibold transition ${
+                            form.academicYear === year
+                              ? "border-blue-600 bg-blue-50 text-blue-700"
+                              : "border-slate-200 bg-white text-slate-500 hover:border-blue-300"
+                          }`}
+                        >
+                          {year}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </label>
+
+                {/* COURSE */}
+
+                <label className="block">
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    Course / Branch
+                  </span>
+
+                  <select
+                    value={form.course}
+                    onChange={(event) =>
+                      updateField(
+                        "course",
+                        event.target.value as Course | "",
+                      )
+                    }
+                    className="min-h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                  >
+                    <option value="">Select your course</option>
+                    <option value="BMS">BMS</option>
+                    <option value="BBA">BBA</option>
+                    <option value="BCom">BCom</option>
+
+                    <option value="BSc CS">
+                      BSc Computer Science
+                    </option>
+
+                    <option value="BSc IT">
+                      BSc Information Technology
+                    </option>
+
+                    <option value="Other">Other</option>
+                  </select>
+                </label>
+
+                {/* CUSTOM COURSE */}
+
+                {form.course === "Other" && (
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-semibold text-slate-700">
+                      Enter course / branch
+                    </span>
+
+                    <input
+                      value={form.customCourse}
+                      onChange={(event) =>
+                        updateField(
+                          "customCourse",
+                          event.target.value,
+                        )
+                      }
+                      placeholder="Enter your course name"
+                      className="min-h-12 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                    />
+                  </label>
+                )}
+
+                {/* REGISTRATION SUMMARY */}
+
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-xs font-semibold text-slate-700">
+                    Registration summary
+                  </p>
+
+                  <div className="mt-2 space-y-1.5 text-xs text-slate-500">
+                    <p>
+                      {form.firstName} {form.middleName}{" "}
+                      {form.lastName}
+                    </p>
+
+                    <p>{form.email}</p>
+
+                    <p>+91 {form.phone}</p>
+
+                    <p>{form.profilePhotoName}</p>
+
+                    <p>{form.collegeIdFileName}</p>
+                  </div>
+                </div>
+
+                {/* FINAL REGISTRATION ACTION */}
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={goBack}
+                    disabled={submitting}
+                    className="flex min-h-12 items-center justify-center rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 disabled:opacity-60"
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleAcademicContinue}
+                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {submitting ? (
+                      <LoaderCircle
+                        size={17}
+                        className="animate-spin"
+                      />
+                    ) : (
+                      <CheckCircle2 size={17} />
+                    )}
+
+                    {submitting
+                      ? "Creating account..."
+                      : "Complete registration"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ERROR MESSAGE */}
+
+            {error && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-xs leading-relaxed text-red-700"
+              >
+                {error}
+              </div>
+            )}
+          </div>
+
+          {/* FOOTER */}
+
+          <p className="mt-5 text-center text-[10px] leading-relaxed text-slate-400">
+            By registering, you agree to the college portal's
+            terms and privacy policy.
+          </p>
+
+          <p className="mt-2 text-center text-[10px] text-slate-400">
+            Already registered?{" "}
+
+            <button
+              type="button"
+              onClick={() => navigate("/login")}
+              className="font-semibold text-blue-600 hover:text-blue-800"
+            >
+              Sign in
+            </button>
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}
