@@ -43,6 +43,7 @@ import Register from "./pages/student/Register";
 import Login from "./pages/student/Login";
 import ForgotPassword from "./pages/student/ForgotPassword";
 import ResetPassword from "./pages/student/ResetPassword";
+import CybersecurityAcademy from "./pages/student/CybersecurityAcademy";
 
 // =====================================================
 // STUDENT PAGES
@@ -601,6 +602,9 @@ function getStudentPageElement(path: string) {
 
     case "certifications":
       return <CertificationHub />;
+
+      case "cybersecurity":
+        return <CybersecurityAcademy />;
 
     case "notifications":
       return <Notifications />;
