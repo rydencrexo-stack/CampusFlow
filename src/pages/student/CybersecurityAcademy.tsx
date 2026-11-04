@@ -934,83 +934,129 @@ export default function CybersecurityAcademy() {
   const certificateUnlocked =
     isEligibleStudent && !progressLoading && !progressError && completedLevels === 5;
 
-  async function downloadHackQuestCertificate() {
-    if (!certificateUnlocked || certificateDownloading) return;
+  
+async function downloadHackQuestCertificate() {
+  if (!certificateUnlocked || certificateDownloading) return;
 
-    setCertificateDownloading(true);
-    setCertificateDownloadError("");
+  setCertificateDownloadError("");
 
-    try {
-      // The Edge Function reads the recipient name and 5/5 completion status
-      // from Supabase using this authenticated session. No name is sent by the client.
-      const {
-        data: { session },
-        error: sessionError,
-      } = await supabase.auth.getSession();
+  // Detect iPhone, iPad and iPadOS desktop-mode Safari.
+  const isIOS =
+    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
-      if (sessionError || !session?.access_token) {
-        throw new Error("Your session has expired. Please sign in again.");
-      }
+  // Open synchronously during the button click to avoid Safari popup blocking.
+  const previewWindow = isIOS
+    ? window.open("about:blank", "_blank")
+    : null;
 
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-      if (!supabaseUrl || !publishableKey) {
-        throw new Error("CampusFlow Supabase configuration is missing.");
-      }
+  if (isIOS && !previewWindow) {
+    setCertificateDownloadError(
+      "Safari blocked the certificate preview. Allow pop-ups for CampusFlow and try again.",
+    );
+    return;
+  }
 
-      const response = await fetch(
-        `${supabaseUrl}/functions/v1/download-hackquest-certificate`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-            apikey: publishableKey,
-            "Content-Type": "application/json",
-            Accept: "application/pdf",
-          },
-          body: JSON.stringify({}),
+  if (previewWindow?.document.body) {
+    previewWindow.document.title = "Preparing certificate";
+    previewWindow.document.body.style.fontFamily = "system-ui, sans-serif";
+    previewWindow.document.body.style.padding = "24px";
+    previewWindow.document.body.textContent =
+      "Generating your certificate...";
+  }
+
+  setCertificateDownloading(true);
+
+  try {
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError || !session?.access_token) {
+      throw new Error("Your session has expired. Please sign in again.");
+    }
+
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+    if (!supabaseUrl || !publishableKey) {
+      throw new Error("CampusFlow Supabase configuration is missing.");
+    }
+
+    const response = await fetch(
+      `${supabaseUrl}/functions/v1/download-hackquest-certificate`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+          apikey: publishableKey,
+          "Content-Type": "application/json",
+          Accept: "application/pdf",
         },
-      );
+        body: JSON.stringify({}),
+      },
+    );
 
-      if (!response.ok) {
-        let message = `Certificate request failed (${response.status}).`;
-        try {
-          const payload = (await response.json()) as { error?: string };
-          if (payload.error) message = payload.error;
-        } catch {
-          // Keep the generic HTTP error when the server does not return JSON.
-        }
-        throw new Error(message);
+    if (!response.ok) {
+      let message = `Certificate request failed (${response.status}).`;
+
+      try {
+        const payload = (await response.json()) as { error?: string };
+        if (payload.error) message = payload.error;
+      } catch {
+        // Keep the generic HTTP error.
       }
 
-      const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
-      if (!contentType.includes("application/pdf")) {
-        throw new Error("The certificate service did not return a PDF file.");
-      }
+      throw new Error(message);
+    }
 
-      const pdfBlob = await response.blob();
-      if (pdfBlob.size === 0 || pdfBlob.type !== "application/pdf") {
-        throw new Error("The generated certificate PDF is empty or invalid.");
-      }
+    const contentType =
+      response.headers.get("content-type")?.toLowerCase() ?? "";
 
-      const objectUrl = URL.createObjectURL(pdfBlob);
+    if (!contentType.includes("application/pdf")) {
+      throw new Error("The certificate service did not return a PDF file.");
+    }
+
+    const pdfBlob = await response.blob();
+
+    if (pdfBlob.size === 0 || pdfBlob.type !== "application/pdf") {
+      throw new Error("The generated certificate PDF is empty or invalid.");
+    }
+
+    const objectUrl = URL.createObjectURL(pdfBlob);
+
+    if (isIOS && previewWindow) {
+      // Open the PDF directly in Safari's built-in PDF viewer.
+      previewWindow.location.replace(objectUrl);
+
+      // Give iOS enough time to load the PDF before releasing the URL.
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 300000);
+    } else {
+      // Preserve the existing desktop download behavior.
       const downloadLink = document.createElement("a");
       downloadLink.href = objectUrl;
       downloadLink.download = "CampusFlow-HackQuest-Certificate.pdf";
+
       document.body.appendChild(downloadLink);
       downloadLink.click();
       downloadLink.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    } catch (error) {
-      setCertificateDownloadError(
-        error instanceof Error
-          ? error.message
-          : "Unable to generate your certificate. Please try again.",
-      );
-    } finally {
-      setCertificateDownloading(false);
+
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
     }
+  } catch (error) {
+    previewWindow?.close();
+
+    setCertificateDownloadError(
+      error instanceof Error
+        ? error.message
+        : "Unable to generate your certificate. Please try again.",
+    );
+  } finally {
+    setCertificateDownloading(false);
   }
+}
+
 
   async function runCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
