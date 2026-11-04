@@ -6,7 +6,7 @@ import {
   CircleHelp,
   Code2,
   Command,
-  Download,
+  Eye,
   Flag,
   LoaderCircle,
   Lock,
@@ -21,6 +21,7 @@ import {
 
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabase";
+import PdfPreviewModal from "../../components/PdfPreviewModal";
 
 type Tab = "hackquest" | "scoreboard" | "learning";
 
@@ -748,6 +749,7 @@ export default function CybersecurityAcademy() {
   const [leaderboardError, setLeaderboardError] = useState("");
   const [certificateDownloading, setCertificateDownloading] = useState(false);
   const [certificateDownloadError, setCertificateDownloadError] = useState("");
+  const [certificatePreviewBlob, setCertificatePreviewBlob] = useState<Blob | null>(null);
 
   const [output, setOutput] = useState<string[]>([
     "╔══════════════════════════════════════╗",
@@ -935,128 +937,143 @@ export default function CybersecurityAcademy() {
     isEligibleStudent && !progressLoading && !progressError && completedLevels === 5;
 
   
-async function downloadHackQuestCertificate() {
-  if (!certificateUnlocked || certificateDownloading) return;
+  async function previewHackQuestCertificate() {
+    if (!certificateUnlocked || certificateDownloading) return;
 
-  setCertificateDownloadError("");
+    setCertificateDownloading(true);
+    setCertificateDownloadError("");
+    setCertificatePreviewBlob(null);
 
-  // Detect iPhone, iPad and iPadOS desktop-mode Safari.
-  const isIOS =
-    /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    try {
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession();
 
-  // Open synchronously during the button click to avoid Safari popup blocking.
-  const previewWindow = isIOS
-    ? window.open("about:blank", "_blank")
-    : null;
-
-  if (isIOS && !previewWindow) {
-    setCertificateDownloadError(
-      "Safari blocked the certificate preview. Allow pop-ups for CampusFlow and try again.",
-    );
-    return;
-  }
-
-  if (previewWindow?.document.body) {
-    previewWindow.document.title = "Preparing certificate";
-    previewWindow.document.body.style.fontFamily = "system-ui, sans-serif";
-    previewWindow.document.body.style.padding = "24px";
-    previewWindow.document.body.textContent =
-      "Generating your certificate...";
-  }
-
-  setCertificateDownloading(true);
-
-  try {
-    const {
-      data: { session },
-      error: sessionError,
-    } = await supabase.auth.getSession();
-
-    if (sessionError || !session?.access_token) {
-      throw new Error("Your session has expired. Please sign in again.");
-    }
-
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-
-    if (!supabaseUrl || !publishableKey) {
-      throw new Error("CampusFlow Supabase configuration is missing.");
-    }
-
-    const response = await fetch(
-      `${supabaseUrl}/functions/v1/download-hackquest-certificate`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          apikey: publishableKey,
-          "Content-Type": "application/json",
-          Accept: "application/pdf",
-        },
-        body: JSON.stringify({}),
-      },
-    );
-
-    if (!response.ok) {
-      let message = `Certificate request failed (${response.status}).`;
-
-      try {
-        const payload = (await response.json()) as { error?: string };
-        if (payload.error) message = payload.error;
-      } catch {
-        // Keep the generic HTTP error.
+      if (sessionError || !session?.access_token) {
+        throw new Error("Your session has expired. Please sign in again.");
       }
 
-      throw new Error(message);
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+      if (!supabaseUrl || !publishableKey) {
+        throw new Error("CampusFlow Supabase configuration is missing.");
+      }
+
+      const response = await fetch(
+        `${supabaseUrl}/functions/v1/download-hackquest-certificate`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            apikey: publishableKey,
+            "Content-Type": "application/json",
+            Accept: "application/pdf",
+          },
+          body: JSON.stringify({}),
+        },
+      );
+
+      if (!response.ok) {
+        let message = `Certificate request failed (${response.status}).`;
+
+        try {
+          const payload = (await response.json()) as { error?: string };
+          if (payload.error) message = payload.error;
+        } catch {
+          // Keep the generic HTTP error if the response is not JSON.
+        }
+
+        throw new Error(message);
+      }
+
+      const contentType =
+        response.headers.get("content-type")?.toLowerCase() ?? "";
+
+      if (!contentType.includes("application/pdf")) {
+        throw new Error("The certificate service did not return a PDF file.");
+      }
+
+      const pdfBlob = await response.blob();
+
+      if (pdfBlob.size === 0 || pdfBlob.type !== "application/pdf") {
+        throw new Error("The generated certificate PDF is empty or invalid.");
+      }
+
+      setCertificatePreviewBlob(pdfBlob);
+    } catch (error) {
+      setCertificateDownloadError(
+        error instanceof Error
+          ? error.message
+          : "Unable to generate your certificate. Please try again.",
+      );
+    } finally {
+      setCertificateDownloading(false);
     }
-
-    const contentType =
-      response.headers.get("content-type")?.toLowerCase() ?? "";
-
-    if (!contentType.includes("application/pdf")) {
-      throw new Error("The certificate service did not return a PDF file.");
-    }
-
-    const pdfBlob = await response.blob();
-
-    if (pdfBlob.size === 0 || pdfBlob.type !== "application/pdf") {
-      throw new Error("The generated certificate PDF is empty or invalid.");
-    }
-
-    const objectUrl = URL.createObjectURL(pdfBlob);
-
-    if (isIOS && previewWindow) {
-      // Open the PDF directly in Safari's built-in PDF viewer.
-      previewWindow.location.replace(objectUrl);
-
-      // Give iOS enough time to load the PDF before releasing the URL.
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 300000);
-    } else {
-      // Preserve the existing desktop download behavior.
-      const downloadLink = document.createElement("a");
-      downloadLink.href = objectUrl;
-      downloadLink.download = "CampusFlow-HackQuest-Certificate.pdf";
-
-      document.body.appendChild(downloadLink);
-      downloadLink.click();
-      downloadLink.remove();
-
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
-    }
-  } catch (error) {
-    previewWindow?.close();
-
-    setCertificateDownloadError(
-      error instanceof Error
-        ? error.message
-        : "Unable to generate your certificate. Please try again.",
-    );
-  } finally {
-    setCertificateDownloading(false);
   }
-}
 
+  const closeCertificatePreview = useCallback(() => {
+    setCertificatePreviewBlob(null);
+  }, []);
+
+  async function downloadPreviewedCertificate() {
+    if (!certificatePreviewBlob) return;
+
+    const filename = "CampusFlow-HackQuest-Certificate.pdf";
+    const pdfFile = new File([certificatePreviewBlob], filename, {
+      type: "application/pdf",
+    });
+
+    const isMobile =
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+    // Prefer the native share sheet on mobile so users can save the PDF to Files
+    // (iPhone/iPad) or a compatible destination (Android).
+    const fileShareNavigator = navigator as unknown as {
+      canShare?: (data: { files: File[] }) => boolean;
+      share?: (data: {
+        files: File[];
+        title: string;
+        text: string;
+      }) => Promise<void>;
+    };
+
+    if (
+      isMobile &&
+      typeof fileShareNavigator.share === "function" &&
+      typeof fileShareNavigator.canShare === "function"
+    ) {
+      try {
+        if (fileShareNavigator.canShare({ files: [pdfFile] })) {
+          await fileShareNavigator.share({
+            files: [pdfFile],
+            title: "CampusFlow HackQuest Certificate",
+            text: "My HackQuest Certificate of Achievement",
+          });
+          return;
+        }
+      } catch (error) {
+        // Closing the native share sheet is an intentional user action.
+        if (error instanceof Error && error.name === "AbortError") return;
+        console.warn("Native PDF sharing failed; using browser download.", error);
+      }
+    }
+
+    // Fallback for desktop and mobile browsers without file-sharing support.
+    const objectUrl = URL.createObjectURL(certificatePreviewBlob);
+    const downloadLink = document.createElement("a");
+    downloadLink.href = objectUrl;
+    downloadLink.download = filename;
+    downloadLink.style.display = "none";
+
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+  }
 
   async function runCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1339,16 +1356,16 @@ async function downloadHackQuestCertificate() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => void downloadHackQuestCertificate()}
+                  onClick={() => void previewHackQuestCertificate()}
                   disabled={certificateDownloading || !certificateUnlocked}
                   className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {certificateDownloading ? (
                     <LoaderCircle size={17} className="animate-spin" />
                   ) : (
-                    <Download size={17} />
+                    <Eye size={17} />
                   )}
-                  {certificateDownloading ? "Generating PDF…" : "Download certificate (PDF)"}
+                  {certificateDownloading ? "Generating preview…" : "Preview certificate"}
                 </button>
                 {certificateDownloadError && (
                   <p role="alert" className="mt-3 text-xs font-medium text-red-600 dark:text-red-400">
@@ -1913,6 +1930,14 @@ async function downloadHackQuestCertificate() {
             </div>
           </div>
         </div>
+      )}
+
+      {certificatePreviewBlob && (
+        <PdfPreviewModal
+          file={certificatePreviewBlob}
+          onClose={closeCertificatePreview}
+          onDownload={() => void downloadPreviewedCertificate()}
+        />
       )}
     </div>
   );
