@@ -65,6 +65,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import IssuesManagement from "./pages/admin/IssuesManagement";
 import AdminAccountManagement from "./pages/admin/AdminAccountManagement";
 import CareerManagement from "./pages/admin/CareerManagement";
+import StudentManagement from "./pages/admin/StudentManagement";
 
 // =====================================================
 // AUTHENTICATION CONTEXT
@@ -626,6 +627,9 @@ function getStudentPageElement(path: string) {
 
 function getAdminPageElement(path: string) {
   switch (path) {
+    case "users":
+      return <StudentManagement />;
+
     case "career":
       return <CareerManagement />;
 
