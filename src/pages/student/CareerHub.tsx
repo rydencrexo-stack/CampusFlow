@@ -259,26 +259,36 @@ export default function CareerHub() {
   const [success, setSuccess] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
-  function refreshData() {
-    try {
-      setOpportunities(getPublishedOpportunities());
-      setBookmarks(getStudentBookmarks());
-      setApplications(getStudentApplications());
-      setError("");
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load Career Hub.",
-      );
-    } finally {
-      setLoading(false);
-    }
+  async function refreshData() {
+  try {
+    const [
+      opportunityRecords,
+      bookmarkRecords,
+      applicationRecords,
+    ] = await Promise.all([
+      getPublishedOpportunities(),
+      getStudentBookmarks(),
+      getStudentApplications(),
+    ]);
+
+    setOpportunities(opportunityRecords);
+    setBookmarks(bookmarkRecords);
+    setApplications(applicationRecords);
+    setError("");
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Unable to load Career Hub.",
+    );
+  } finally {
+    setLoading(false);
   }
+}
 
   useEffect(() => {
-    refreshData();
-  }, []);
+  void refreshData();
+}, []);
 
   const filteredOpportunities = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -341,68 +351,68 @@ export default function CareerHub() {
     (item) => isExpired(item.deadline),
   ).length;
 
-  function handleBookmark(opportunityId: string) {
-    setError("");
-    setSuccess("");
+  async function handleBookmark(opportunityId: string) {
+  setError("");
+  setSuccess("");
 
-    try {
-      const exists = bookmarks.some(
-        (item) => item.opportunityId === opportunityId,
+  try {
+    const exists = bookmarks.some(
+      (item) => item.opportunityId === opportunityId,
+    );
+
+    if (exists) {
+      await removeOpportunityBookmark(opportunityId);
+      setSuccess("Opportunity removed from your saved list.");
+    } else {
+      await bookmarkOpportunity(opportunityId);
+      setSuccess("Opportunity saved successfully.");
+    }
+
+    await refreshData();
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Unable to update bookmark.",
+    );
+  }
+}
+
+  async function handleApplicationTracking(
+  opportunityId: string,
+  status: "Interested" | "Applied",
+) {
+  setActionLoading(true);
+  setError("");
+  setSuccess("");
+
+  try {
+    await trackOpportunityApplication(
+      opportunityId,
+      status,
+    );
+
+    await refreshData();
+
+    if (status === "Applied") {
+      setSuccess(
+        "Marked as applied. Remember, this only updates your CampusFlow tracking record.",
       );
-
-      if (exists) {
-        removeOpportunityBookmark(opportunityId);
-        setSuccess("Opportunity removed from your saved list.");
-      } else {
-        bookmarkOpportunity(opportunityId);
-        setSuccess("Opportunity saved successfully.");
-      }
-
-      refreshData();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update bookmark.",
+    } else {
+      setSuccess(
+        "Opportunity added to your interested list.",
       );
     }
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : "Unable to update application tracking.",
+    );
+  } finally {
+    setActionLoading(false);
   }
-
-  function handleApplicationTracking(
-    opportunityId: string,
-    status: "Interested" | "Applied",
-  ) {
-    setActionLoading(true);
-    setError("");
-    setSuccess("");
-
-    try {
-      trackOpportunityApplication(
-        opportunityId,
-        status,
-      );
-
-      refreshData();
-
-      if (status === "Applied") {
-        setSuccess(
-          "Marked as applied. Remember, this only updates your CampusFlow tracking record.",
-        );
-      } else {
-        setSuccess(
-          "Opportunity added to your interested list.",
-        );
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to update application tracking.",
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  }
+}
 
   const selectedApplication = selectedOpportunity
     ? getApplication(applications, selectedOpportunity.id)

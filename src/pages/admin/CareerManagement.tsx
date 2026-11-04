@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import {
@@ -156,9 +157,12 @@ export default function CareerManagement() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<OpportunityForm>(initialForm);
 
-  function refreshOpportunities() {
+  // Fetch opportunities from Supabase.
+  async function refreshOpportunities() {
     try {
-      setOpportunities(getAllCareerOpportunities());
+      const records = await getAllCareerOpportunities();
+
+      setOpportunities(records);
       setError("");
     } catch (err) {
       setError(
@@ -172,9 +176,10 @@ export default function CareerManagement() {
   }
 
   useEffect(() => {
-    refreshOpportunities();
+    void refreshOpportunities();
   }, []);
 
+  // Search and filter opportunities.
   const filteredOpportunities = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -198,6 +203,7 @@ export default function CareerManagement() {
     });
   }, [opportunities, search, statusFilter]);
 
+  // Statistics based on actual Supabase records.
   const statistics = {
     total: opportunities.length,
     published: opportunities.filter(
@@ -259,7 +265,10 @@ export default function CareerManagement() {
     }));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // Create or update an opportunity in Supabase.
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
 
     setError("");
@@ -293,10 +302,12 @@ export default function CareerManagement() {
       };
 
       if (editingId) {
-        updateCareerOpportunity(editingId, payload);
+        await updateCareerOpportunity(editingId, payload);
+
         setSuccess("Opportunity updated successfully.");
       } else {
-        createCareerOpportunity(payload);
+        await createCareerOpportunity(payload);
+
         setSuccess(
           form.status === "Published"
             ? "Opportunity created and published successfully."
@@ -305,7 +316,8 @@ export default function CareerManagement() {
       }
 
       closeForm();
-      refreshOpportunities();
+
+      await refreshOpportunities();
     } catch (err) {
       setError(
         err instanceof Error
@@ -317,17 +329,20 @@ export default function CareerManagement() {
     }
   }
 
-  function performAction(
-    action: () => CareerOpportunity,
+  // Publish, unpublish or archive an opportunity.
+  async function performAction(
+    action: () => Promise<CareerOpportunity>,
     successMessage: string,
   ) {
     setError("");
     setSuccess("");
 
     try {
-      action();
-      refreshOpportunities();
+      await action();
+
       setSuccess(successMessage);
+
+      await refreshOpportunities();
     } catch (err) {
       setError(
         err instanceof Error
@@ -424,6 +439,7 @@ export default function CareerManagement() {
             >
               <div className={`flex items-center gap-2 ${item.color}`}>
                 <Icon size={16} />
+
                 <span className="text-[10px] font-medium text-slate-500 sm:text-xs">
                   {item.label}
                 </span>
@@ -481,7 +497,10 @@ export default function CareerManagement() {
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5 p-4 sm:p-6">
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-5 p-4 sm:p-6"
+          >
 
             {/* Basic details */}
             <div className="grid gap-4 sm:grid-cols-2">

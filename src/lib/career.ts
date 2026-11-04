@@ -1,3 +1,4 @@
+
 import type {
   CareerOpportunity,
   OpportunityBookmark,
@@ -5,20 +6,7 @@ import type {
   OpportunityStatus,
 } from "../types/career";
 
-import {
-  getCurrentSession,
-  getStudentById,
-  getAdminAccounts,
-} from "./auth";
-
-import {
-  readStorage,
-  writeStorage,
-} from "./storage";
-
-const OPPORTUNITIES_KEY = "campusflow_opportunities";
-const BOOKMARKS_KEY = "campusflow_opportunity_bookmarks";
-const APPLICATIONS_KEY = "campusflow_opportunity_applications";
+import { supabase } from "./supabase";
 
 export class CareerError extends Error {
   constructor(message: string) {
@@ -27,109 +15,112 @@ export class CareerError extends Error {
   }
 }
 
-// Storage helpers
-function readOpportunities(): CareerOpportunity[] {
-  return readStorage<CareerOpportunity[]>(
-    OPPORTUNITIES_KEY,
-    [],
-  );
-}
+type OpportunityRow = {
+  id: string;
+  title: string;
+  organization: string;
+  category: CareerOpportunity["category"];
+  description: string;
+  location: string;
+  work_mode: CareerOpportunity["workMode"];
+  compensation: CareerOpportunity["compensation"];
+  stipend: string | null;
+  eligible_courses: string[];
+  eligible_years: string[];
+  eligibility_details: string;
+  deadline: string | null;
+  application_url: string;
+  status: OpportunityStatus;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  published_at: string | null;
+};
 
-function saveOpportunities(
-  opportunities: CareerOpportunity[],
+type BookmarkRow = {
+  id: string;
+  student_id: string;
+  opportunity_id: string;
+  saved_at: string;
+};
+
+type ApplicationRow = {
+  id: string;
+  student_id: string;
+  opportunity_id: string;
+  status: OpportunityApplication["status"];
+  applied_at: string | null;
+  updated_at: string;
+};
+
+function throwDatabaseError(
+  error: { message: string } | null,
+  fallback: string,
 ): void {
-  if (!writeStorage(OPPORTUNITIES_KEY, opportunities)) {
-    throw new CareerError(
-      "Unable to save opportunities. Please try again.",
-    );
+  if (error) {
+    throw new CareerError(error.message || fallback);
   }
 }
 
-function readBookmarks(): OpportunityBookmark[] {
-  return readStorage<OpportunityBookmark[]>(
-    BOOKMARKS_KEY,
-    [],
-  );
-}
+async function requireAuthenticatedUser() {
+  const { data, error } = await supabase.auth.getUser();
 
-function saveBookmarks(bookmarks: OpportunityBookmark[]): void {
-  if (!writeStorage(BOOKMARKS_KEY, bookmarks)) {
+  if (error || !data.user) {
     throw new CareerError(
-      "Unable to save bookmarks. Please try again.",
-    );
-  }
-}
-
-function readApplications(): OpportunityApplication[] {
-  return readStorage<OpportunityApplication[]>(
-    APPLICATIONS_KEY,
-    [],
-  );
-}
-
-function saveApplications(
-  applications: OpportunityApplication[],
-): void {
-  if (!writeStorage(APPLICATIONS_KEY, applications)) {
-    throw new CareerError(
-      "Unable to save application tracking data.",
-    );
-  }
-}
-
-// Require an active student session.
-function requireStudent() {
-  const session = getCurrentSession();
-
-  if (
-    !session?.authenticated ||
-    session.role !== "student"
-  ) {
-    throw new CareerError(
-      "Please sign in with your student account.",
+      "Please sign in with your CampusFlow account.",
     );
   }
 
-  const student = getStudentById(session.userId);
-
-  if (!student || student.accountStatus !== "active") {
-    throw new CareerError(
-      "Your student account is unavailable or restricted.",
-    );
-  }
-
-  return { session, student };
+  return data.user;
 }
 
-// Only the Primary Central Admin can manage opportunities.
-function requireCentralAdmin() {
-  const session = getCurrentSession();
-
-  if (
-    !session?.authenticated ||
-    session.role !== "admin"
-  ) {
-    throw new CareerError(
-      "Administrator access is required.",
-    );
-  }
-
-  const additionalAdmins = getAdminAccounts();
-
-  const isAdditionalAdmin = additionalAdmins.some(
-    (admin) => admin.id === session.userId,
-  );
-
-  if (isAdditionalAdmin) {
-    throw new CareerError(
-      "Only the Primary Central Admin can manage Career Hub opportunities.",
-    );
-  }
-
-  return session;
+function mapOpportunity(row: OpportunityRow): CareerOpportunity {
+  return {
+    id: row.id,
+    title: row.title,
+    organization: row.organization,
+    category: row.category,
+    description: row.description,
+    location: row.location,
+    workMode: row.work_mode,
+    compensation: row.compensation,
+    stipend: row.stipend ?? undefined,
+    eligibleCourses: row.eligible_courses ?? [],
+    eligibleYears: row.eligible_years ?? [],
+    eligibilityDetails: row.eligibility_details,
+    deadline: row.deadline ?? undefined,
+    applicationUrl: row.application_url,
+    status: row.status,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    publishedAt: row.published_at ?? undefined,
+  };
 }
 
-// Validate opportunity fields.
+function mapBookmark(row: BookmarkRow): OpportunityBookmark {
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    opportunityId: row.opportunity_id,
+    savedAt: row.saved_at,
+  };
+}
+
+function mapApplication(
+  row: ApplicationRow,
+): OpportunityApplication {
+  return {
+    id: row.id,
+    studentId: row.student_id,
+    opportunityId: row.opportunity_id,
+    status: row.status,
+    appliedAt: row.applied_at ?? undefined,
+    updatedAt: row.updated_at,
+  };
+}
+
+// Validate opportunity fields before sending them to Supabase.
 function validateOpportunity(
   data: Partial<CareerOpportunity>,
 ): void {
@@ -175,7 +166,7 @@ function validateOpportunity(
     }
   }
 
-  if (data.applicationUrl?.trim()) {
+  if (data.applicationUrl !== undefined) {
     try {
       const url = new URL(data.applicationUrl);
 
@@ -193,26 +184,21 @@ function validateOpportunity(
   }
 
   if (
-    data.status &&
+    data.status !== undefined &&
     !["Draft", "Published", "Archived"].includes(data.status)
   ) {
-    throw new CareerError(
-      "Invalid opportunity status.",
-    );
+    throw new CareerError("Invalid opportunity status.");
   }
 
   if (
     data.deadline &&
     Number.isNaN(Date.parse(data.deadline))
   ) {
-    throw new CareerError(
-      "Please enter a valid application deadline.",
-    );
+    throw new CareerError("Please enter a valid application deadline.");
   }
 }
 
-// Create an opportunity. Central Admin only.
-export function createCareerOpportunity(
+function toOpportunityInsert(
   data: Omit<
     CareerOpportunity,
     | "id"
@@ -221,76 +207,120 @@ export function createCareerOpportunity(
     | "updatedAt"
     | "publishedAt"
   >,
-): CareerOpportunity {
-  const session = requireCentralAdmin();
+  userId: string,
+) {
+  const now = new Date().toISOString();
+
+  return {
+    id: crypto.randomUUID(),
+    title: data.title.trim(),
+    organization: data.organization.trim(),
+    category: data.category,
+    description: data.description.trim(),
+    location: data.location.trim(),
+    work_mode: data.workMode,
+    compensation: data.compensation,
+    stipend: data.stipend?.trim() || null,
+    eligible_courses: data.eligibleCourses,
+    eligible_years: data.eligibleYears,
+    eligibility_details: data.eligibilityDetails.trim(),
+    deadline: data.deadline || null,
+    application_url: data.applicationUrl.trim(),
+    status: data.status,
+    created_by: userId,
+    created_at: now,
+    updated_at: now,
+    published_at: data.status === "Published" ? now : null,
+  };
+}
+
+// Create an opportunity. Database RLS restricts this to Central Admin.
+export async function createCareerOpportunity(
+  data: Omit<
+    CareerOpportunity,
+    | "id"
+    | "createdBy"
+    | "createdAt"
+    | "updatedAt"
+    | "publishedAt"
+  >,
+): Promise<CareerOpportunity> {
+  const user = await requireAuthenticatedUser();
 
   validateOpportunity(data);
 
-  const now = new Date().toISOString();
+  const { data: result, error } = await supabase
+    .from("career_opportunities")
+    .insert(toOpportunityInsert(data, user.id))
+    .select("*")
+    .single();
 
-  const opportunity: CareerOpportunity = {
-    ...data,
-    id: crypto.randomUUID(),
-    createdBy: session.userId,
-    createdAt: now,
-    updatedAt: now,
-    publishedAt:
-      data.status === "Published" ? now : undefined,
-  };
-
-  const opportunities = readOpportunities();
-
-  saveOpportunities([
-    opportunity,
-    ...opportunities,
-  ]);
-
-  return opportunity;
-}
-
-// Get every opportunity for Central Admin management.
-export function getAllCareerOpportunities(): CareerOpportunity[] {
-  requireCentralAdmin();
-
-  return readOpportunities().sort(
-    (a, b) =>
-      new Date(b.updatedAt).getTime() -
-      new Date(a.updatedAt).getTime(),
+  throwDatabaseError(
+    error,
+    "Unable to create the opportunity. Check your admin permissions.",
   );
+
+  return mapOpportunity(result as OpportunityRow);
 }
 
-// Get published opportunities for students.
-export function getPublishedOpportunities(): CareerOpportunity[] {
-  requireStudent();
+// Get all opportunities. RLS controls Central Admin visibility.
+export async function getAllCareerOpportunities(): Promise<
+  CareerOpportunity[]
+> {
+  await requireAuthenticatedUser();
 
-  return readOpportunities()
-    .filter((item) => item.status === "Published")
-    .sort((a, b) => {
-      if (!a.deadline) return 1;
-      if (!b.deadline) return -1;
+  const { data, error } = await supabase
+    .from("career_opportunities")
+    .select("*")
+    .order("updated_at", { ascending: false });
 
-      return (
-        new Date(a.deadline).getTime() -
-        new Date(b.deadline).getTime()
-      );
+  throwDatabaseError(error, "Unable to load Career Hub opportunities.");
+
+  return ((data ?? []) as OpportunityRow[]).map(mapOpportunity);
+}
+
+// Get published opportunities for active students.
+export async function getPublishedOpportunities(): Promise<
+  CareerOpportunity[]
+> {
+  await requireAuthenticatedUser();
+
+  const { data, error } = await supabase
+    .from("career_opportunities")
+    .select("*")
+    .eq("status", "Published")
+    .order("deadline", {
+      ascending: true,
+      nullsFirst: false,
     });
+
+  throwDatabaseError(error, "Unable to load Career Hub.");
+
+  return ((data ?? []) as OpportunityRow[]).map(mapOpportunity);
 }
 
-// Get a published opportunity by ID for students.
-export function getPublishedOpportunityById(
+// Get one published opportunity.
+export async function getPublishedOpportunityById(
   opportunityId: string,
-): CareerOpportunity | undefined {
-  requireStudent();
+): Promise<CareerOpportunity | undefined> {
+  await requireAuthenticatedUser();
 
-  return readOpportunities().find(
-    (item) =>
-      item.id === opportunityId &&
-      item.status === "Published",
-  );
+  const { data, error } = await supabase
+    .from("career_opportunities")
+    .select("*")
+    .eq("id", opportunityId)
+    .eq("status", "Published")
+    .maybeSingle();
+
+  throwDatabaseError(error, "Unable to load this opportunity.");
+
+  return data
+    ? mapOpportunity(data as OpportunityRow)
+    : undefined;
 }
 
-// Update an opportunity. Central Admin only.
-export function updateCareerOpportunity(
+// Update an opportunity. Database RLS restricts this to Central Admin.
+export async function updateCareerOpportunity(
   opportunityId: string,
   updates: Partial<
     Omit<
@@ -302,224 +332,349 @@ export function updateCareerOpportunity(
       | "publishedAt"
     >
   >,
-): CareerOpportunity {
-  requireCentralAdmin();
+): Promise<CareerOpportunity> {
+  await requireAuthenticatedUser();
 
   validateOpportunity(updates);
 
-  const opportunities = readOpportunities();
+  const { data: existing, error: fetchError } = await supabase
+    .from("career_opportunities")
+    .select("*")
+    .eq("id", opportunityId)
+    .single();
 
-  const existing = opportunities.find(
-    (item) => item.id === opportunityId,
-  );
-
-  if (!existing) {
+  if (fetchError || !existing) {
     throw new CareerError(
-      "Opportunity was not found.",
+      "Opportunity was not found or you do not have permission to edit it.",
     );
   }
 
-  const now = new Date().toISOString();
+  const current = existing as OpportunityRow;
+  const nextStatus = updates.status ?? current.status;
 
-  const nextStatus =
-    updates.status ?? existing.status;
-
-  const updated: CareerOpportunity = {
-    ...existing,
-    ...updates,
-    updatedAt: now,
-    publishedAt:
+  const payload: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+    published_at:
       nextStatus === "Published"
-        ? existing.publishedAt ?? now
-        : existing.publishedAt,
+        ? current.published_at ?? new Date().toISOString()
+        : current.published_at,
   };
 
-  saveOpportunities(
-    opportunities.map((item) =>
-      item.id === opportunityId ? updated : item,
-    ),
+  if ("title" in updates) payload.title = updates.title?.trim();
+  if ("organization" in updates) {
+    payload.organization = updates.organization?.trim();
+  }
+  if ("category" in updates) payload.category = updates.category;
+  if ("description" in updates) {
+    payload.description = updates.description?.trim();
+  }
+  if ("location" in updates) payload.location = updates.location?.trim();
+  if ("workMode" in updates) payload.work_mode = updates.workMode;
+  if ("compensation" in updates) {
+    payload.compensation = updates.compensation;
+  }
+  if ("stipend" in updates) {
+    payload.stipend = updates.stipend?.trim() || null;
+  }
+  if ("eligibleCourses" in updates) {
+    payload.eligible_courses = updates.eligibleCourses;
+  }
+  if ("eligibleYears" in updates) {
+    payload.eligible_years = updates.eligibleYears;
+  }
+  if ("eligibilityDetails" in updates) {
+    payload.eligibility_details = updates.eligibilityDetails?.trim();
+  }
+  if ("deadline" in updates) {
+    payload.deadline = updates.deadline || null;
+  }
+  if ("applicationUrl" in updates) {
+    payload.application_url = updates.applicationUrl?.trim();
+  }
+  if ("status" in updates) payload.status = updates.status;
+
+  const { data, error } = await supabase
+    .from("career_opportunities")
+    .update(payload)
+    .eq("id", opportunityId)
+    .select("*")
+    .single();
+
+  throwDatabaseError(
+    error,
+    "Unable to update the opportunity. Check your admin permissions.",
   );
 
-  return updated;
+  return mapOpportunity(data as OpportunityRow);
 }
 
-// Publish an opportunity.
-export function publishCareerOpportunity(
+export async function publishCareerOpportunity(
   opportunityId: string,
-): CareerOpportunity {
-  return updateCareerOpportunity(
-    opportunityId,
-    { status: "Published" as OpportunityStatus },
-  );
+): Promise<CareerOpportunity> {
+  return updateCareerOpportunity(opportunityId, {
+    status: "Published",
+  });
 }
 
-// Unpublish an opportunity and save it as a draft.
-export function unpublishCareerOpportunity(
+export async function unpublishCareerOpportunity(
   opportunityId: string,
-): CareerOpportunity {
-  return updateCareerOpportunity(
-    opportunityId,
-    { status: "Draft" },
-  );
+): Promise<CareerOpportunity> {
+  return updateCareerOpportunity(opportunityId, {
+    status: "Draft",
+  });
 }
 
-// Archive an opportunity instead of permanently deleting its record.
-export function archiveCareerOpportunity(
+export async function archiveCareerOpportunity(
   opportunityId: string,
-): CareerOpportunity {
-  return updateCareerOpportunity(
-    opportunityId,
-    { status: "Archived" },
-  );
+): Promise<CareerOpportunity> {
+  return updateCareerOpportunity(opportunityId, {
+    status: "Archived",
+  });
 }
 
-// Save an opportunity to the student's bookmarks.
-export function bookmarkOpportunity(
+// Save an opportunity to the signed-in student's bookmarks.
+export async function bookmarkOpportunity(
   opportunityId: string,
-): OpportunityBookmark {
-  const { session } = requireStudent();
+): Promise<OpportunityBookmark> {
+  const user = await requireAuthenticatedUser();
 
-  const opportunity = readOpportunities().find(
-    (item) =>
-      item.id === opportunityId &&
-      item.status === "Published",
-  );
+  const { data: opportunity, error: opportunityError } = await supabase
+    .from("career_opportunities")
+    .select("id")
+    .eq("id", opportunityId)
+    .eq("status", "Published")
+    .maybeSingle();
 
-  if (!opportunity) {
-    throw new CareerError(
-      "This opportunity is unavailable.",
-    );
+  if (opportunityError || !opportunity) {
+    throw new CareerError("This opportunity is unavailable.");
   }
 
-  const bookmarks = readBookmarks();
+  const { data: existing, error: existingError } = await supabase
+    .from("opportunity_bookmarks")
+    .select("*")
+    .eq("student_id", user.id)
+    .eq("opportunity_id", opportunityId)
+    .maybeSingle();
 
-  const existing = bookmarks.find(
-    (item) =>
-      item.studentId === session.userId &&
-      item.opportunityId === opportunityId,
-  );
+  throwDatabaseError(existingError, "Unable to check your saved opportunities.");
 
   if (existing) {
-    return existing;
+    return mapBookmark(existing as BookmarkRow);
   }
 
-  const bookmark: OpportunityBookmark = {
-    id: crypto.randomUUID(),
-    studentId: session.userId,
-    opportunityId,
-    savedAt: new Date().toISOString(),
-  };
+  const { data, error } = await supabase
+    .from("opportunity_bookmarks")
+    .insert({
+      id: crypto.randomUUID(),
+      student_id: user.id,
+      opportunity_id: opportunityId,
+      saved_at: new Date().toISOString(),
+    })
+    .select("*")
+    .single();
 
-  saveBookmarks([bookmark, ...bookmarks]);
+  if (error?.code === "23505") {
+    const { data: duplicate, error: duplicateError } = await supabase
+      .from("opportunity_bookmarks")
+      .select("*")
+      .eq("student_id", user.id)
+      .eq("opportunity_id", opportunityId)
+      .single();
 
-  return bookmark;
+    throwDatabaseError(
+      duplicateError,
+      "Unable to save this opportunity.",
+    );
+
+    return mapBookmark(duplicate as BookmarkRow);
+  }
+
+  throwDatabaseError(error, "Unable to save this opportunity.");
+
+  return mapBookmark(data as BookmarkRow);
 }
 
 // Remove a bookmark belonging to the signed-in student.
-export function removeOpportunityBookmark(
+export async function removeOpportunityBookmark(
   opportunityId: string,
-): void {
-  const { session } = requireStudent();
+): Promise<void> {
+  const user = await requireAuthenticatedUser();
 
-  const bookmarks = readBookmarks();
+  const { error } = await supabase
+    .from("opportunity_bookmarks")
+    .delete()
+    .eq("student_id", user.id)
+    .eq("opportunity_id", opportunityId);
 
-  saveBookmarks(
-    bookmarks.filter(
-      (item) =>
-        !(
-          item.studentId === session.userId &&
-          item.opportunityId === opportunityId
-        ),
-    ),
-  );
+  throwDatabaseError(error, "Unable to remove this saved opportunity.");
 }
 
 // Get bookmarks belonging to the signed-in student.
-export function getStudentBookmarks(): OpportunityBookmark[] {
-  const { session } = requireStudent();
+export async function getStudentBookmarks(): Promise<
+  OpportunityBookmark[]
+> {
+  const user = await requireAuthenticatedUser();
 
-  return readBookmarks().filter(
-    (item) => item.studentId === session.userId,
-  );
+  const { data, error } = await supabase
+    .from("opportunity_bookmarks")
+    .select("*")
+    .eq("student_id", user.id)
+    .order("saved_at", { ascending: false });
+
+  throwDatabaseError(error, "Unable to load your saved opportunities.");
+
+  return ((data ?? []) as BookmarkRow[]).map(mapBookmark);
 }
 
 // Check whether an opportunity is bookmarked.
-export function isOpportunityBookmarked(
+export async function isOpportunityBookmarked(
   opportunityId: string,
-): boolean {
-  const { session } = requireStudent();
+): Promise<boolean> {
+  const user = await requireAuthenticatedUser();
 
-  return readBookmarks().some(
-    (item) =>
-      item.studentId === session.userId &&
-      item.opportunityId === opportunityId,
-  );
+  const { data, error } = await supabase
+    .from("opportunity_bookmarks")
+    .select("id")
+    .eq("student_id", user.id)
+    .eq("opportunity_id", opportunityId)
+    .maybeSingle();
+
+  throwDatabaseError(error, "Unable to check your saved opportunities.");
+
+  return Boolean(data);
 }
 
 // Start or update personal application tracking.
 // This does not submit an application to the organization.
-export function trackOpportunityApplication(
+export async function trackOpportunityApplication(
   opportunityId: string,
   status: "Interested" | "Applied",
-): OpportunityApplication {
-  const { session } = requireStudent();
+): Promise<OpportunityApplication> {
+  const user = await requireAuthenticatedUser();
 
-  const opportunity = readOpportunities().find(
-    (item) =>
-      item.id === opportunityId &&
-      item.status === "Published",
-  );
+  const { data: opportunity, error: opportunityError } = await supabase
+    .from("career_opportunities")
+    .select("id")
+    .eq("id", opportunityId)
+    .eq("status", "Published")
+    .maybeSingle();
 
-  if (!opportunity) {
-    throw new CareerError(
-      "This opportunity is unavailable.",
-    );
+  if (opportunityError || !opportunity) {
+    throw new CareerError("This opportunity is unavailable.");
   }
 
-  const applications = readApplications();
+  const { data: existing, error: existingError } = await supabase
+    .from("opportunity_applications")
+    .select("*")
+    .eq("student_id", user.id)
+    .eq("opportunity_id", opportunityId)
+    .maybeSingle();
 
-  const existing = applications.find(
-    (item) =>
-      item.studentId === session.userId &&
-      item.opportunityId === opportunityId,
+  throwDatabaseError(
+    existingError,
+    "Unable to check your application tracking record.",
   );
 
   const now = new Date().toISOString();
+  const appliedAt =
+    status === "Applied"
+      ? (existing as ApplicationRow | null)?.applied_at ?? now
+      : (existing as ApplicationRow | null)?.applied_at ?? null;
 
-  const application: OpportunityApplication = {
-    id: existing?.id ?? crypto.randomUUID(),
-    studentId: session.userId,
-    opportunityId,
-    status,
-    appliedAt:
-      status === "Applied"
-        ? existing?.appliedAt ?? now
-        : existing?.appliedAt,
-    updatedAt: now,
-  };
+  if (existing) {
+    const { data, error } = await supabase
+      .from("opportunity_applications")
+      .update({
+        status,
+        applied_at: appliedAt,
+        updated_at: now,
+      })
+      .eq("id", (existing as ApplicationRow).id)
+      .select("*")
+      .single();
 
-  const updatedApplications = existing
-    ? applications.map((item) =>
-        item.id === existing.id ? application : item,
-      )
-    : [application, ...applications];
+    throwDatabaseError(
+      error,
+      "Unable to update your application tracking.",
+    );
 
-  saveApplications(updatedApplications);
+    return mapApplication(data as ApplicationRow);
+  }
 
-  return application;
+  const { data, error } = await supabase
+    .from("opportunity_applications")
+    .insert({
+      id: crypto.randomUUID(),
+      student_id: user.id,
+      opportunity_id: opportunityId,
+      status,
+      applied_at: appliedAt,
+      updated_at: now,
+    })
+    .select("*")
+    .single();
+
+  if (error?.code === "23505") {
+    const { data: duplicate, error: duplicateError } = await supabase
+      .from("opportunity_applications")
+      .select("*")
+      .eq("student_id", user.id)
+      .eq("opportunity_id", opportunityId)
+      .single();
+
+    throwDatabaseError(
+      duplicateError,
+      "Unable to update your application tracking.",
+    );
+
+    const duplicateRow = duplicate as ApplicationRow;
+
+    const { data: updated, error: updateError } = await supabase
+      .from("opportunity_applications")
+      .update({
+        status,
+        applied_at:
+          status === "Applied"
+            ? duplicateRow.applied_at ?? now
+            : duplicateRow.applied_at,
+        updated_at: now,
+      })
+      .eq("id", duplicateRow.id)
+      .select("*")
+      .single();
+
+    throwDatabaseError(
+      updateError,
+      "Unable to update your application tracking.",
+    );
+
+    return mapApplication(updated as ApplicationRow);
+  }
+
+  throwDatabaseError(
+    error,
+    "Unable to create your application tracking record.",
+  );
+
+  return mapApplication(data as ApplicationRow);
 }
 
 // Get application tracking records for the signed-in student.
-export function getStudentApplications(): OpportunityApplication[] {
-  const { session } = requireStudent();
+export async function getStudentApplications(): Promise<
+  OpportunityApplication[]
+> {
+  const user = await requireAuthenticatedUser();
 
-  return readApplications()
-    .filter(
-      (item) => item.studentId === session.userId,
-    )
-    .sort(
-      (a, b) =>
-        new Date(b.updatedAt).getTime() -
-        new Date(a.updatedAt).getTime(),
-    );
+  const { data, error } = await supabase
+    .from("opportunity_applications")
+    .select("*")
+    .eq("student_id", user.id)
+    .order("updated_at", { ascending: false });
+
+  throwDatabaseError(
+    error,
+    "Unable to load your application tracking records.",
+  );
+
+  return ((data ?? []) as ApplicationRow[]).map(mapApplication);
 }
