@@ -36,9 +36,10 @@ const ALLOWED_ORIGINS = new Set([
 
 function getCorsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
-    "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Headers":
+      "authorization, apikey, content-type, x-client-info",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Vary": "Origin",
+    Vary: "Origin",
   };
 
   if (origin && ALLOWED_ORIGINS.has(origin)) {
@@ -115,17 +116,29 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   if (request.method !== "POST") {
-    return jsonError(405, "Use POST to download your certificate.", corsHeaders);
+    return jsonError(
+      405,
+      "Use POST to download your certificate.",
+      corsHeaders,
+    );
   }
 
   if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
-    return jsonError(500, "Certificate service is not configured.", corsHeaders);
+    return jsonError(
+      500,
+      "Certificate service is not configured.",
+      corsHeaders,
+    );
   }
 
   const authorization = request.headers.get("Authorization") ?? "";
   const bearerMatch = authorization.match(/^Bearer\s+(.+)$/i);
   if (!bearerMatch) {
-    return jsonError(401, "Sign in to your active CampusFlow student account first.", corsHeaders);
+    return jsonError(
+      401,
+      "Sign in to your active CampusFlow student account first.",
+      corsHeaders,
+    );
   }
 
   const accessToken = bearerMatch[1];
@@ -140,11 +153,16 @@ Deno.serve(async (request: Request): Promise<Response> => {
   try {
     // Validate the actual access token with Supabase Auth. Never trust a user ID
     // or a recipient name supplied in the request body.
-    const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
+    const { data: authData, error: authError } =
+      await admin.auth.getUser(accessToken);
     const authenticatedUser = authData.user;
 
     if (authError || !authenticatedUser) {
-      return jsonError(401, "Your CampusFlow session is invalid or has expired.", corsHeaders);
+      return jsonError(
+        401,
+        "Your CampusFlow session is invalid or has expired.",
+        corsHeaders,
+      );
     }
 
     // Read identity from the authenticated user's own database profile.
@@ -155,11 +173,27 @@ Deno.serve(async (request: Request): Promise<Response> => {
       .maybeSingle();
 
     if (profileError || !profile) {
-      return jsonError(403, "Your CampusFlow profile could not be verified.", corsHeaders);
+      console.error("Certificate profile lookup failed:", {
+        code: profileError?.code ?? null,
+        message: profileError?.message ?? null,
+        details: profileError?.details ?? null,
+        hint: profileError?.hint ?? null,
+        profileFound: Boolean(profile),
+      });
+
+      return jsonError(
+        403,
+        "Your CampusFlow profile could not be verified.",
+        corsHeaders,
+      );
     }
 
     if (profile.role !== "student" || profile.account_status !== "active") {
-      return jsonError(403, "Only active student accounts can receive a HackQuest certificate.", corsHeaders);
+      return jsonError(
+        403,
+        "Only active student accounts can receive a HackQuest certificate.",
+        corsHeaders,
+      );
     }
 
     // This server-side check is mandatory even if the UI currently shows the
@@ -171,16 +205,28 @@ Deno.serve(async (request: Request): Promise<Response> => {
       .maybeSingle();
 
     if (scoreError) {
-      return jsonError(500, "Could not verify your official HackQuest progress.", corsHeaders);
+      return jsonError(
+        500,
+        "Could not verify your official HackQuest progress.",
+        corsHeaders,
+      );
     }
 
     if (!score || Number(score.completed_levels) !== 5) {
-      return jsonError(403, "Complete all five HackQuest levels before downloading your certificate.", corsHeaders);
+      return jsonError(
+        403,
+        "Complete all five HackQuest levels before downloading your certificate.",
+        corsHeaders,
+      );
     }
 
     const recipientName = fullNameFromProfile(profile);
     if (!recipientName) {
-      return jsonError(422, "Your CampusFlow profile does not contain a full name. Update your profile and try again.", corsHeaders);
+      return jsonError(
+        422,
+        "Your CampusFlow profile does not contain a full name. Update your profile and try again.",
+        corsHeaders,
+      );
     }
 
     // Download the private PDF template using the server-only service role.
@@ -189,7 +235,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
       .download(TEMPLATE_PATH);
 
     if (templateError || !templateFile) {
-      return jsonError(500, "The CampusFlow certificate template is unavailable.", corsHeaders);
+      return jsonError(
+        500,
+        "The CampusFlow certificate template is unavailable.",
+        corsHeaders,
+      );
     }
 
     const templateBytes = new Uint8Array(await templateFile.arrayBuffer());
@@ -197,7 +247,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const page = pdfDocument.getPages()[0];
 
     if (!page) {
-      return jsonError(500, "The certificate template does not contain a page.", corsHeaders);
+      return jsonError(
+        500,
+        "The certificate template does not contain a page.",
+        corsHeaders,
+      );
     }
 
     const { width, height } = page.getSize();
@@ -207,24 +261,56 @@ Deno.serve(async (request: Request): Promise<Response> => {
     // The clean Canva template has had its example recipient, lorem ipsum copy,
     // and example footer text removed. These masks keep the overlay robust if
     // the original template is replaced with the same design later.
-    page.drawRectangle({ x: 250, y: height - 318, width: 342, height: 81, color: brown });
-    page.drawRectangle({ x: 183, y: height - 397, width: 476, height: 73, color: brown });
-    page.drawRectangle({ x: 555, y: height - 500, width: 131, height: 30, color: brown });
+    page.drawRectangle({
+      x: 250,
+      y: height - 318,
+      width: 342,
+      height: 81,
+      color: brown,
+    });
+    page.drawRectangle({
+      x: 183,
+      y: height - 397,
+      width: 476,
+      height: 73,
+      color: brown,
+    });
+    page.drawRectangle({
+      x: 555,
+      y: height - 500,
+      width: 131,
+      height: 30,
+      color: brown,
+    });
 
-    const nameFont = await pdfDocument.embedFont(StandardFonts.TimesRomanItalic);
+    const nameFont = await pdfDocument.embedFont(
+      StandardFonts.TimesRomanItalic,
+    );
     const bodyFont = await pdfDocument.embedFont(StandardFonts.TimesRoman);
-    const footerFont = await pdfDocument.embedFont(StandardFonts.TimesRomanItalic);
+    const footerFont = await pdfDocument.embedFont(
+      StandardFonts.TimesRomanItalic,
+    );
 
     // Use a graceful serif italic and fit long profile names to the name area.
     let nameSize = 35;
     const maximumNameWidth = Math.min(410, width - 260);
-    while (nameSize > 18 && nameFont.widthOfTextAtSize(recipientName, nameSize) > maximumNameWidth) {
+    while (
+      nameSize > 18 &&
+      nameFont.widthOfTextAtSize(recipientName, nameSize) > maximumNameWidth
+    ) {
       nameSize -= 1;
     }
 
-    const measuredNameWidth = nameFont.widthOfTextAtSize(recipientName, nameSize);
+    const measuredNameWidth = nameFont.widthOfTextAtSize(
+      recipientName,
+      nameSize,
+    );
     if (measuredNameWidth > maximumNameWidth) {
-      return jsonError(422, "Your profile name is too long to fit on this certificate. Contact CampusFlow administration.", corsHeaders);
+      return jsonError(
+        422,
+        "Your profile name is too long to fit on this certificate. Contact CampusFlow administration.",
+        corsHeaders,
+      );
     }
 
     centerText(page, recipientName, nameFont, nameSize, 297, gold, width / 2);
@@ -254,17 +340,22 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     pdfDocument.setTitle("CampusFlow HackQuest Certificate of Achievement");
     pdfDocument.setAuthor("CampusFlow");
-    pdfDocument.setSubject(`HackQuest completion certificate issued to ${recipientName}`);
+    pdfDocument.setSubject(
+      `HackQuest completion certificate issued to ${recipientName}`,
+    );
     pdfDocument.setCreator("CampusFlow Certificate Service");
     pdfDocument.setProducer("CampusFlow Certificate Service");
 
-    const pdfBytes = await pdfDocument.save();
+    const pdfBytes = await pdfDocument.save({
+      useObjectStreams: false,
+    });
     return new Response(pdfBytes, {
       status: 200,
       headers: {
         ...corsHeaders,
         "Content-Type": "application/pdf",
-        "Content-Disposition": 'attachment; filename="CampusFlow-HackQuest-Certificate.pdf"',
+        "Content-Disposition":
+          'attachment; filename="CampusFlow-HackQuest-Certificate.pdf"',
         "Content-Length": String(pdfBytes.byteLength),
         "Cache-Control": "private, no-store, max-age=0",
         Pragma: "no-cache",
@@ -272,6 +363,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
     });
   } catch (error) {
     console.error("HackQuest certificate generation failed:", error);
-    return jsonError(500, "The certificate could not be generated. Please try again or contact CampusFlow administration.", corsHeaders);
+    return jsonError(
+      500,
+      "The certificate could not be generated. Please try again or contact CampusFlow administration.",
+      corsHeaders,
+    );
   }
 });
