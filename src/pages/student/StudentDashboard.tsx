@@ -1,4 +1,4 @@
-
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
@@ -10,10 +10,34 @@ import {
   ShieldCheck,
   ChevronRight,
   MapPin,
+  Bot,
   Sparkles,
   Activity,
 } from "lucide-react";
+
 import { useAuth } from "../../contexts/AuthContext";
+import { supabase } from "../../lib/supabase";
+
+type HackQuestProgress = {
+  completed_levels?: number;
+  points?: number;
+};
+
+type HackQuestLeaderboardEntry = {
+  rank: number;
+  student_name: string;
+  completed_levels: number;
+  points: number;
+  is_current_user: boolean;
+};
+
+function getStudentInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "CF";
+  return parts.length === 1
+    ? parts[0].slice(0, 2).toUpperCase()
+    : `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 const stats = [
   {
@@ -21,28 +45,28 @@ const stats = [
     value: "02",
     detail: "1 updated today",
     icon: MessageSquare,
-    iconStyle: "bg-orange-50 text-orange-600 dark:bg-[#302014] dark:text-orange-300",
+    iconStyle: "bg-blue-50 text-blue-600",
   },
   {
     label: "Opportunities",
     value: "08",
     detail: "New this month",
     icon: BriefcaseBusiness,
-    iconStyle: "bg-violet-50 text-violet-600 dark:bg-[#251D32] dark:text-violet-300",
+    iconStyle: "bg-purple-50 text-purple-600",
   },
   {
     label: "CTF points",
-    value: "820",
-    detail: "Rank #4",
+    value: "—",
+    detail: "Loading official score",
     icon: Trophy,
-    iconStyle: "bg-amber-50 text-amber-600 dark:bg-[#302716] dark:text-amber-300",
+    iconStyle: "bg-amber-50 text-amber-600",
   },
   {
     label: "Learning progress",
     value: "65%",
     detail: "+12% this month",
     icon: BookOpen,
-    iconStyle: "bg-emerald-50 text-emerald-600 dark:bg-[#172B22] dark:text-emerald-300",
+    iconStyle: "bg-emerald-50 text-emerald-600",
   },
 ];
 
@@ -53,7 +77,7 @@ const events = [
     title: "Web Security Workshop",
     time: "10:30 AM",
     location: "Computer Lab 2",
-    color: "bg-orange-50 text-orange-700 dark:bg-[#302014] dark:text-orange-300",
+    color: "bg-blue-50 text-blue-700",
   },
   {
     day: "08",
@@ -61,7 +85,7 @@ const events = [
     title: "Campus Hackathon",
     time: "09:00 AM",
     location: "College Auditorium",
-    color: "bg-violet-50 text-violet-700 dark:bg-[#251D32] dark:text-violet-300",
+    color: "bg-purple-50 text-purple-700",
   },
   {
     day: "12",
@@ -69,16 +93,10 @@ const events = [
     title: "Career Guidance Session",
     time: "12:00 PM",
     location: "Seminar Hall",
-    color: "bg-emerald-50 text-emerald-700 dark:bg-[#172B22] dark:text-emerald-300",
+    color: "bg-emerald-50 text-emerald-700",
   },
 ];
 
-const leaders = [
-  { rank: "01", name: "CyberWolf", points: "1,250", initials: "CW" },
-  { rank: "02", name: "ByteHunter", points: "1,100", initials: "BH" },
-  { rank: "03", name: "RootX", points: "950", initials: "RX" },
-  { rank: "04", name: "Atharva", points: "820", initials: "AD" },
-];
 
 function SectionHeading({
   title,
@@ -89,14 +107,13 @@ function SectionHeading({
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 className="text-sm font-bold tracking-tight text-slate-900">
+      <h2 className="text-sm font-semibold tracking-tight text-slate-800">
         {title}
       </h2>
-
       {action && (
         <Link
           to="/student/calendar"
-          className="flex items-center gap-1 text-xs font-semibold text-orange-600 transition hover:text-orange-700 dark:text-orange-300"
+          className="flex items-center gap-1 text-xs font-semibold text-blue-600 transition hover:text-blue-800"
         >
           {action}
           <ArrowUpRight size={14} />
@@ -107,131 +124,203 @@ function SectionHeading({
 }
 
 export default function StudentDashboard() {
-  const { profile } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
 
-  const now = new Date();
-  const hour = now.getHours();
+  const [ctfPoints, setCtfPoints] = useState(0);
+  const [hackQuestProgress, setHackQuestProgress] = useState(0);
+  const [leaderboard, setLeaderboard] = useState<HackQuestLeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState("");
+  const [progressError, setProgressError] = useState("");
 
-  const greeting =
-    hour < 12
-      ? "Good morning"
-      : hour < 17
-        ? "Good afternoon"
-        : "Good evening";
+  const isActiveStudent =
+    Boolean(user) &&
+    profile?.role === "student" &&
+    profile.account_status === "active";
 
-  const firstName = profile?.first_name || "Student";
+  const firstName = profile?.first_name?.trim() || "Student";
 
-  const course = profile?.custom_course || profile?.course;
+  useEffect(() => {
+    if (authLoading) return;
 
-  const academicInfo = [
-    course,
-    profile?.academic_year,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    let cancelled = false;
 
-  const formattedDate = new Intl.DateTimeFormat("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(now);
+    async function loadHackQuestDashboardData() {
+      if (!user || !isActiveStudent) {
+        setCtfPoints(0);
+        setHackQuestProgress(0);
+        setLeaderboard([]);
+        setLeaderboardError("Sign in with an active student account to view HackQuest rankings.");
+        setLeaderboardLoading(false);
+        return;
+      }
 
-  const verificationStatus =
-    profile?.verification_status || "pending";
+      setLeaderboardLoading(true);
+      setLeaderboardError("");
+      setProgressError("");
 
-  const verificationLabel = verificationStatus
-    .replaceAll("_", " ")
-    .replace(/\b\w/g, (character) => character.toUpperCase());
+      try {
+        const [progressResult, leaderboardResult] = await Promise.all([
+          supabase.rpc("get_my_hackquest_progress"),
+          supabase.rpc("get_hackquest_leaderboard_v2"),
+        ]);
+
+        if (cancelled) return;
+
+        if (progressResult.error) {
+          setCtfPoints(0);
+          setHackQuestProgress(0);
+          setProgressError(progressResult.error.message);
+        } else {
+          const progress = progressResult.data as HackQuestProgress | null;
+          const completed = Number(progress?.completed_levels ?? 0);
+          const points = Number(progress?.points ?? 0);
+
+          if (
+            Number.isInteger(completed) &&
+            completed >= 0 &&
+            completed <= 5 &&
+            Number.isFinite(points) &&
+            points >= 0
+          ) {
+            setHackQuestProgress(completed);
+            setCtfPoints(points);
+          } else {
+            setCtfPoints(0);
+            setHackQuestProgress(0);
+            setProgressError("The competition server returned invalid progress data.");
+          }
+        }
+
+        if (leaderboardResult.error) {
+          setLeaderboard([]);
+          setLeaderboardError(leaderboardResult.error.message);
+        } else {
+          const rows = Array.isArray(leaderboardResult.data)
+            ? (leaderboardResult.data as HackQuestLeaderboardEntry[])
+            : [];
+          setLeaderboard(rows);
+        }
+      } catch {
+        if (!cancelled) {
+          setProgressError("Could not load your official HackQuest score.");
+          setLeaderboardError("Could not load the official HackQuest scoreboard.");
+        }
+      } finally {
+        if (!cancelled) setLeaderboardLoading(false);
+      }
+    }
+
+    void loadHackQuestDashboardData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, user, isActiveStudent]);
+
+  const currentUserEntry = leaderboard.find((entry) => entry.is_current_user === true);
+  const ctfRank = currentUserEntry?.rank ?? null;
+
+  const dashboardStats = stats.map((stat) =>
+    stat.label === "CTF points"
+      ? {
+          ...stat,
+          value: leaderboardLoading ? "—" : ctfPoints.toLocaleString("en-IN"),
+          detail: leaderboardLoading
+            ? "Loading official score"
+            : progressError
+              ? "Score unavailable"
+              : ctfRank
+                ? `Rank #${ctfRank}`
+                : "Not ranked yet",
+        }
+      : stat,
+  );
+
+  const visibleLeaders = leaderboard.slice(0, 4);
+  if (
+    currentUserEntry &&
+    !visibleLeaders.some((entry) => entry.rank === currentUserEntry.rank)
+  ) {
+    visibleLeaders.push(currentUserEntry);
+  }
 
   return (
     <div className="space-y-6">
 
       {/* Welcome section */}
-      <section className="relative isolate overflow-hidden rounded-[24px] border border-[#F2DFD2] bg-gradient-to-br from-[#FFF1E6] via-[#FFFAF6] to-[#FFE3D0] px-6 py-7 text-[#29211D] shadow-sm dark:border-[#33251D] dark:from-[#1C1714] dark:via-[#171412] dark:to-[#2A1B12] dark:text-white sm:px-8 sm:py-9">
-
-        <div className="pointer-events-none absolute -right-16 -top-28 h-80 w-80 rounded-full border-[38px] border-orange-500/[0.06]" />
-
-        <div className="pointer-events-none absolute -bottom-36 right-40 h-64 w-64 rounded-full bg-orange-400/10 blur-3xl" />
+      <section className="relative overflow-hidden rounded-2xl bg-[#173A6B] px-6 py-7 text-white shadow-sm sm:px-8">
+        <div className="pointer-events-none absolute -right-10 -top-24 h-72 w-72 rounded-full border-[35px] border-white/[0.06]" />
+        <div className="pointer-events-none absolute -bottom-32 right-44 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl" />
 
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-
-          <div className="max-w-2xl space-y-4">
-
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-orange-200 bg-white/70 px-3 py-1 text-[10px] font-bold tracking-[1.5px] text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
+          <div className="max-w-xl space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold tracking-[1.5px] text-blue-100">
                 STUDENT WORKSPACE
               </span>
-
-              <span className="text-xs text-[#8A7063] dark:text-zinc-400">
-                {formattedDate}
+              <span className="text-xs text-blue-200">
+                Sunday, 1 November 2026
               </span>
             </div>
 
             <div>
-              <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-                {greeting}, {firstName}
-                <span className="ml-2">👋</span>
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Good morning, {firstName}
+                <span className="ml-2">ðŸ‘‹</span>
               </h1>
-
-              <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#79665D] dark:text-zinc-300">
-                Your campus, learning and opportunities — all in one place.
+              <p className="mt-2 text-sm leading-relaxed text-blue-100/80">
+                Your campus, learning and opportunities â€” all in one place.
                 Let's make today productive.
               </p>
             </div>
 
             <div className="flex flex-wrap gap-2 pt-1">
-              {academicInfo && (
-                <span className="rounded-lg border border-[#F0DACE] bg-white/70 px-3 py-1.5 text-xs font-medium text-[#755747] dark:border-[#453126] dark:bg-white/5 dark:text-zinc-200">
-                  {academicInfo}
-                </span>
-              )}
-
-              <span className="flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              <span className="rounded-lg bg-white/10 px-3 py-1.5 text-xs text-blue-50">
+                B.Sc IT Â· SY
+              </span>
+              <span className="flex items-center gap-1.5 rounded-lg bg-amber-400/15 px-3 py-1.5 text-xs text-amber-100">
                 <Clock3 size={12} />
-                Verification: {verificationLabel}
+                Profile verification pending
               </span>
             </div>
           </div>
 
-          <div className="hidden h-28 w-28 shrink-0 items-center justify-center rounded-3xl border border-white/70 bg-white/60 shadow-sm dark:border-white/10 dark:bg-white/5 sm:flex">
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 dark:bg-orange-950/50 dark:text-orange-300">
-              <BookOpen size={38} strokeWidth={1.4} />
+          <div className="hidden h-28 w-28 shrink-0 items-center justify-center rounded-3xl border border-white/10 bg-white/[0.07] sm:flex">
+            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-blue-400/20">
+              <BookOpen size={38} strokeWidth={1.3} />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Statistics */}
+      {/* Stats */}
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
+        {dashboardStats.map((stat) => {
           const Icon = stat.icon;
 
           return (
             <div
               key={stat.label}
-              className="group rounded-2xl border border-[#EBE5E0] bg-white p-5 transition-all duration-200 hover:-translate-y-1 hover:border-orange-200 hover:shadow-lg hover:shadow-orange-900/[0.05] dark:border-[#27272A] dark:bg-[#141416] dark:hover:border-[#59351F]"
+              className="group rounded-xl border border-slate-200/80 bg-white p-4 transition-all duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-200/50"
             >
               <div className="flex items-start justify-between">
                 <div className={`rounded-xl p-2.5 ${stat.iconStyle}`}>
                   <Icon size={19} strokeWidth={1.8} />
                 </div>
-
                 <ArrowUpRight
                   size={16}
-                  className="text-slate-300 transition group-hover:text-orange-500"
+                  className="text-slate-300 transition group-hover:text-blue-500"
                 />
               </div>
 
-              <div className="mt-5">
-                <p className="text-2xl font-extrabold tracking-tight text-slate-900">
+              <div className="mt-4">
+                <p className="text-2xl font-bold tracking-tight text-slate-900">
                   {stat.value}
                 </p>
-
-                <p className="mt-1 text-xs font-semibold text-slate-600">
+                <p className="mt-1 text-xs font-medium text-slate-600">
                   {stat.label}
                 </p>
-
                 <p className="mt-1 text-[10px] text-slate-400">
                   {stat.detail}
                 </p>
@@ -241,17 +330,14 @@ export default function StudentDashboard() {
         })}
       </section>
 
-      {/* Events and CTF */}
+      {/* Events + CTF */}
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_0.85fr]">
 
         {/* Events */}
-        <div className="rounded-2xl border border-[#EBE5E0] bg-white p-5 dark:border-[#27272A] dark:bg-[#141416]">
-          <SectionHeading
-            title="Upcoming on campus"
-            action="View calendar"
-          />
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5">
+          <SectionHeading title="Upcoming on campus" action="View calendar" />
 
-          <div className="mt-5 space-y-5">
+          <div className="mt-5 space-y-4">
             {events.map((event) => (
               <div
                 key={event.title}
@@ -260,17 +346,16 @@ export default function StudentDashboard() {
                 <div
                   className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl ${event.color}`}
                 >
-                  <span className="text-xl font-extrabold leading-none">
+                  <span className="text-xl font-bold leading-none">
                     {event.day}
                   </span>
-
                   <span className="mt-1 text-[9px] font-bold tracking-widest">
                     {event.month}
                   </span>
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-bold text-slate-800 transition group-hover:text-orange-600 dark:group-hover:text-orange-300">
+                  <h3 className="truncate text-sm font-semibold text-slate-800 transition group-hover:text-blue-600">
                     {event.title}
                   </h3>
 
@@ -279,7 +364,6 @@ export default function StudentDashboard() {
                       <Clock3 size={12} />
                       {event.time}
                     </span>
-
                     <span className="flex items-center gap-1">
                       <MapPin size={12} />
                       {event.location}
@@ -289,79 +373,99 @@ export default function StudentDashboard() {
 
                 <ChevronRight
                   size={17}
-                  className="shrink-0 text-slate-300 transition group-hover:translate-x-1 group-hover:text-orange-500"
+                  className="shrink-0 text-slate-300 transition group-hover:translate-x-1 group-hover:text-blue-500"
                 />
               </div>
             ))}
           </div>
         </div>
 
-        {/* CTF Leaderboard */}
-        <div className="rounded-2xl border border-[#EBE5E0] bg-white p-5 dark:border-[#27272A] dark:bg-[#141416]">
+        {/* CTF leaderboard */}
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5">
           <SectionHeading title="CTF leaderboard" />
 
-          <div className="mt-2 flex items-center justify-between">
+          <div className="mt-1 flex items-center justify-between">
             <p className="text-[11px] text-slate-400">
-              Campus cybersecurity arena
+              Official HackQuest scoreboard
             </p>
-
-            <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-bold text-emerald-700 dark:bg-[#172B22] dark:text-emerald-300">
+            <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               ACTIVE
             </span>
           </div>
 
           <div className="mt-4 space-y-3">
-            {leaders.map((leader, index) => (
-              <div
-                key={leader.rank}
-                className={`flex items-center gap-3 rounded-xl p-2 ${
-                  index === 3
-                    ? "bg-orange-50 dark:bg-[#2A1C14]"
-                    : ""
-                }`}
-              >
-                <span className="w-5 text-center text-xs font-bold text-slate-400">
-                  {leader.rank}
-                </span>
+            {leaderboardLoading ? (
+              <p className="py-6 text-center text-xs text-slate-400">
+                Loading official HackQuest rankings…
+              </p>
+            ) : leaderboardError ? (
+              <p className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
+                Could not load rankings. {leaderboardError}
+              </p>
+            ) : visibleLeaders.length === 0 ? (
+              <p className="py-6 text-center text-xs text-slate-400">
+                No HackQuest scores yet. Complete a level to appear here.
+              </p>
+            ) : (
+              visibleLeaders.map((leader) => {
+                const isYou = leader.is_current_user === true;
 
-                <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold ${
-                    index === 0
-                      ? "bg-amber-100 text-amber-800 dark:bg-[#302716] dark:text-amber-300"
-                      : index === 1
-                        ? "bg-slate-200 text-slate-700"
-                        : index === 2
-                          ? "bg-orange-100 text-orange-800 dark:bg-[#302014] dark:text-orange-300"
-                          : "bg-orange-100 text-orange-700 dark:bg-[#302014] dark:text-orange-300"
-                  }`}
-                >
-                  {leader.initials}
-                </div>
-
-                <span className="flex-1 text-xs font-bold text-slate-700">
-                  {leader.name}
-
-                  {index === 3 && (
-                    <span className="ml-1.5 text-[9px] text-orange-600 dark:text-orange-300">
-                      YOU
+                return (
+                  <div
+                    key={leader.rank}
+                    className={`flex items-center gap-3 rounded-lg p-2 ${
+                      isYou ? "bg-blue-50 ring-1 ring-blue-100" : ""
+                    }`}
+                  >
+                    <span className="w-5 text-center text-xs font-bold text-slate-400">
+                      {String(leader.rank).padStart(2, "0")}
                     </span>
-                  )}
-                </span>
 
-                <span className="text-xs font-bold tabular-nums text-slate-800">
-                  {leader.points}
-                  <span className="ml-1 text-[9px] font-normal text-slate-400">
-                    pts
-                  </span>
-                </span>
-              </div>
-            ))}
+                    <div
+                      className={`flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold ${
+                        leader.rank === 1
+                          ? "bg-amber-100 text-amber-800"
+                          : leader.rank === 2
+                            ? "bg-slate-200 text-slate-700"
+                            : leader.rank === 3
+                              ? "bg-orange-100 text-orange-800"
+                              : "bg-blue-100 text-blue-700"
+                      }`}
+                    >
+                      {getStudentInitials(leader.student_name || "CampusFlow")}
+                    </div>
+
+                    <span className="flex-1 text-xs font-semibold text-slate-700">
+                      {leader.student_name || "CampusFlow student"}
+                      {isYou && (
+                        <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 py-0.5 text-[9px] font-extrabold text-blue-700">
+                          (YOU)
+                        </span>
+                      )}
+                    </span>
+
+                    <span className="text-xs font-bold tabular-nums text-slate-800">
+                      {Number(leader.points || 0).toLocaleString("en-IN")}
+                      <span className="ml-1 text-[9px] font-normal text-slate-400">
+                        pts
+                      </span>
+                    </span>
+                  </div>
+                );
+              })
+            )}
           </div>
+
+          {!leaderboardLoading && !leaderboardError && (
+            <p className="mt-3 text-[10px] text-slate-400">
+              Your progress: {hackQuestProgress}/5 levels · {ctfPoints.toLocaleString("en-IN")} points
+            </p>
+          )}
 
           <Link
             to="/student/cybersecurity"
-            className="mt-4 flex items-center justify-center gap-1 rounded-xl border border-[#EBE5E0] py-2.5 text-xs font-bold text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 dark:border-[#303033] dark:hover:border-[#59351F] dark:hover:bg-[#2A1C14] dark:hover:text-orange-300"
+            className="mt-4 flex items-center justify-center gap-1 rounded-lg border border-slate-200 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
           >
             View full scoreboard
             <ArrowUpRight size={14} />
@@ -369,111 +473,92 @@ export default function StudentDashboard() {
         </div>
       </section>
 
-      {/* Recent issues and Oopsify SI Agent */}
+      {/* Bottom section */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
 
         {/* Recent issues */}
-        <div className="rounded-2xl border border-[#EBE5E0] bg-white p-5 dark:border-[#27272A] dark:bg-[#141416]">
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5">
           <SectionHeading title="Recent issue activity" />
 
-          <div className="mt-5 flex items-start gap-3">
-            <div className="rounded-xl bg-amber-50 p-2 text-amber-600 dark:bg-[#302716] dark:text-amber-300">
+          <div className="mt-4 flex items-start gap-3">
+            <div className="rounded-lg bg-amber-50 p-2 text-amber-600">
               <Activity size={18} />
             </div>
-
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-bold text-slate-800">
+              <h3 className="text-sm font-semibold text-slate-800">
                 Canteen water cooler
               </h3>
-
               <p className="mt-1 text-xs text-slate-400">
-                Facilities · Submitted 30 October
+                Facilities Â· Submitted 30 October
               </p>
             </div>
-
-            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-[#302716] dark:text-amber-300">
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-700">
               In Progress
             </span>
           </div>
 
-          <div className="my-4 border-t border-slate-100 dark:border-[#27272A]" />
+          <div className="my-4 border-t border-slate-100" />
 
           <div className="flex items-start gap-3">
-            <div className="rounded-xl bg-orange-50 p-2 text-orange-600 dark:bg-[#302014] dark:text-orange-300">
+            <div className="rounded-lg bg-blue-50 p-2 text-blue-600">
               <MessageSquare size={18} />
             </div>
-
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm font-bold text-slate-800">
+              <h3 className="text-sm font-semibold text-slate-800">
                 Laboratory projector
               </h3>
-
               <p className="mt-1 text-xs text-slate-400">
-                Infrastructure · Submitted 29 October
+                Infrastructure Â· Submitted 29 October
               </p>
             </div>
-
-            <span className="rounded-full bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-orange-700 dark:bg-[#302014] dark:text-orange-300">
+            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700">
               Under Review
             </span>
           </div>
         </div>
 
-        {/* Oopsify SI Agent */}
-        <div className="si-agent-card relative isolate overflow-hidden rounded-2xl border border-[#F3D8C5] bg-gradient-to-br from-[#FFF0E5] via-[#FFF8F2] to-[#FFE4D3] p-5 dark:border-[#493020] dark:from-[#21160F] dark:via-[#1B1511] dark:to-[#2B1B11]">
+        {/* SI Agent */}
+        <div className="relative overflow-hidden rounded-xl bg-[#EAF2FF] p-5">
+          <div className="absolute -right-8 -top-12 h-40 w-40 rounded-full bg-blue-200/40 blur-2xl" />
 
-          <div className="pointer-events-none absolute -right-10 -top-12 h-44 w-44 rounded-full bg-orange-400/15 blur-3xl" />
-
-          <div className="relative z-10">
-
-            {/* Logo */}
-            <div className="inline-flex max-w-full items-center rounded-xl border border-white bg-white px-3 py-2 shadow-sm dark:border-[#3B302A]">
-              <img
-                src="/oopsify-logo.jpg"
-                alt="Oopsify"
-                className="h-12 w-48 max-w-full object-contain"
-              />
+          <div className="relative z-10 flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20">
+              <Bot size={23} />
             </div>
 
-            {/* Agent identity */}
-            <div className="mt-4 flex items-center gap-2">
-              <h3 className="si-agent-title text-lg font-extrabold tracking-tight text-[#24201D] dark:text-white">
-                Oopsify SI Agent
-              </h3>
-
-              <Sparkles
-                size={16}
-                className="shrink-0 text-orange-500"
-              />
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-sm font-bold text-slate-900">
+                  SI Agent
+                </h3>
+                <Sparkles size={13} className="text-blue-600" />
+              </div>
+              <p className="text-[10px] text-slate-500">
+                Your Super Intelligence assistant
+              </p>
             </div>
-
-            <p className="si-agent-description mt-1 text-xs font-medium text-[#80685B] dark:text-zinc-300">
-              Your Super Intelligence assistant
-            </p>
-
-            <p className="si-agent-description mt-4 max-w-sm text-sm leading-relaxed text-[#705D52] dark:text-zinc-300">
-              Need help with assignments, concepts or college questions?
-              Meet your AI learning companion, ready whenever you need it.
-            </p>
-
-            {/* Launch button */}
-            <a
-              href="https://vercet.in"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#F36B21] px-5 py-3 text-xs font-bold text-white shadow-lg shadow-orange-900/15 transition hover:-translate-y-0.5 hover:bg-[#DD5711] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500"
-            >
-              Open Oopsify
-              <ArrowUpRight size={15} />
-            </a>
           </div>
+
+          <p className="relative z-10 mt-4 max-w-sm text-sm leading-relaxed text-slate-600">
+            Need help with assignments, concepts or college questions?
+            Your AI learning companion is just one click away.
+          </p>
+
+          <a
+            href="https://vercet.in"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="relative z-10 mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700"
+          >
+            Open SI Agent
+            <ArrowUpRight size={14} />
+          </a>
         </div>
       </section>
 
       {/* Footer */}
       <footer className="flex flex-wrap items-center justify-between gap-2 pb-2 pt-1 text-[10px] text-slate-400">
-        <span>© 2026 CampusFlow · Student Workspace</span>
-
+        <span>Â© 2026 CampusFlow Â· Student Workspace</span>
         <span className="flex items-center gap-1">
           <ShieldCheck size={12} />
           Your campus, connected.

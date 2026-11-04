@@ -48,6 +48,8 @@ type LeaderboardEntry = {
   student_name: string;
   completed_levels: number;
   points: number;
+  // Computed by Supabase from auth.uid(); student UUIDs are not exposed.
+  is_current_user: boolean;
 };
 
 const HOME = "/home/player";
@@ -886,7 +888,7 @@ export default function CybersecurityAcademy() {
     setLeaderboardError("");
 
     try {
-      const { data, error } = await supabase.rpc("get_hackquest_leaderboard");
+      const { data, error } = await supabase.rpc("get_hackquest_leaderboard_v2");
 
       if (error) {
         setLeaderboardError(error.message);
@@ -920,7 +922,14 @@ export default function CybersecurityAcademy() {
     ? [profile.first_name, profile.middle_name, profile.last_name]
         .filter((part) => part?.trim())
         .join(" ")
+        .trim() || "Student"
     : "Student";
+
+
+  // Certificate access is based only on the progress returned by the authenticated
+  // Supabase RPC. A profile name is displayed automatically; there is no name input.
+  const certificateUnlocked =
+    isEligibleStudent && !progressLoading && !progressError && completedLevels === 5;
 
   async function runCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1147,6 +1156,78 @@ export default function CybersecurityAcademy() {
           </p>
         )}
       </div>
+
+      {/* COMPLETION CERTIFICATE */}
+      <section
+        aria-live="polite"
+        className={`rounded-xl border p-4 sm:p-5 ${
+          certificateUnlocked
+            ? "border-emerald-200 bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-950/20"
+            : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+        }`}
+      >
+        <div className="flex items-start gap-3">
+          <div
+            className={`rounded-lg p-3 ${
+              certificateUnlocked
+                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"
+                : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+            }`}
+          >
+            {certificateUnlocked ? <Trophy size={21} /> : <Lock size={21} />}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-semibold text-slate-900 dark:text-white">
+                HackQuest certificate of completion
+              </h2>
+              <span
+                className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                  certificateUnlocked
+                    ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200"
+                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                }`}
+              >
+                {progressLoading
+                  ? "Checking progress"
+                  : certificateUnlocked
+                    ? "Unlocked"
+                    : "Locked"}
+              </span>
+            </div>
+
+            {certificateUnlocked ? (
+              <>
+                <p className="mt-2 text-sm leading-6 text-emerald-900 dark:text-emerald-200">
+                  All five HackQuest levels are recorded as complete for this signed-in
+                  student account.
+                </p>
+                <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
+                  Certificate recipient: <strong>{studentName}</strong>
+                </p>
+                <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-400">
+                  The recipient name is taken automatically from this account’s CampusFlow
+                  profile. There is no field to enter another person’s name. The final
+                  certificate design and verified PDF download will be connected here
+                  once the certificate artwork and server-side issuance are prepared.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  Complete all five HackQuest levels to unlock your personalized
+                  certificate.
+                </p>
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                  Current progress: {progressLoading ? "Checking with server…" : `${completedLevels}/5 levels`}.
+                  {" "}The certificate stays locked until Supabase confirms 5/5 completion
+                  for your signed-in account.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* TABS */}
       <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
@@ -1528,10 +1609,18 @@ export default function CybersecurityAcademy() {
                     </tr>
                   </thead>
                   <tbody>
-                    {leaderboard.map((entry) => (
+                    {leaderboard.map((entry) => {
+                      const isCurrentUser = entry.is_current_user === true;
+
+                      return (
                       <tr
                         key={entry.rank}
-                        className="border-t border-slate-100 dark:border-slate-800"
+                        aria-current={isCurrentUser ? "true" : undefined}
+                        className={`border-t border-slate-100 dark:border-slate-800 ${
+                          isCurrentUser
+                            ? "border-l-4 border-l-orange-400 bg-orange-50/90 dark:border-l-orange-400 dark:bg-orange-500/10"
+                            : ""
+                        }`}
                       >
                         <td className="px-4 py-4">
                           <span
@@ -1549,7 +1638,14 @@ export default function CybersecurityAcademy() {
                           </span>
                         </td>
                         <td className="px-4 py-4 font-medium text-slate-900 dark:text-white">
-                          {entry.student_name || "CampusFlow student"}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span>{entry.student_name || "CampusFlow student"}</span>
+                            {isCurrentUser && (
+                              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-orange-800 dark:bg-orange-900/60 dark:text-orange-200">
+                                YOU
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-4 text-slate-600 dark:text-slate-300">
                           {entry.completed_levels}/5 levels
@@ -1558,7 +1654,8 @@ export default function CybersecurityAcademy() {
                           {entry.points}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
