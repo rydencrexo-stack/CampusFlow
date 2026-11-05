@@ -1,3 +1,4 @@
+
 import {
   useEffect,
   useState,
@@ -43,7 +44,6 @@ import Register from "./pages/student/Register";
 import Login from "./pages/student/Login";
 import ForgotPassword from "./pages/student/ForgotPassword";
 import ResetPassword from "./pages/student/ResetPassword";
-import CybersecurityAcademy from "./pages/student/CybersecurityAcademy";
 
 // =====================================================
 // STUDENT PAGES
@@ -56,6 +56,7 @@ import Notifications from "./pages/student/Notifications";
 import Profile from "./pages/student/Profile";
 import Calendar from "./pages/student/Calendar";
 import CertificationHub from "./pages/student/CertificationHub";
+import CybersecurityAcademy from "./pages/student/CybersecurityAcademy";
 
 // =====================================================
 // ADMIN PAGES
@@ -66,6 +67,8 @@ import IssuesManagement from "./pages/admin/IssuesManagement";
 import AdminAccountManagement from "./pages/admin/AdminAccountManagement";
 import CareerManagement from "./pages/admin/CareerManagement";
 import StudentManagement from "./pages/admin/StudentManagement";
+import AdminCalendar from "./pages/admin/AdminCalendar";
+import CertificationManagement from "./pages/admin/CertificationManagement";
 
 // =====================================================
 // AUTHENTICATION CONTEXT
@@ -169,6 +172,7 @@ function SessionStatePage({
 
           {busy ? "Signing out..." : "Sign out"}
         </button>
+
       </div>
     </main>
   );
@@ -224,6 +228,7 @@ function PlaceholderPage({
             Back to dashboard
           </Link>
         </div>
+
       </div>
     </div>
   );
@@ -604,8 +609,8 @@ function getStudentPageElement(path: string) {
     case "certifications":
       return <CertificationHub />;
 
-      case "cybersecurity":
-        return <CybersecurityAcademy />;
+    case "cybersecurity":
+      return <CybersecurityAcademy />;
 
     case "notifications":
       return <Notifications />;
@@ -630,8 +635,14 @@ function getAdminPageElement(path: string) {
     case "users":
       return <StudentManagement />;
 
+    case "calendar":
+      return <AdminCalendar />;
+
     case "career":
       return <CareerManagement />;
+
+    case "certifications":
+      return <CertificationManagement />;
 
     case "profile":
       return <Profile />;
@@ -694,6 +705,7 @@ function AppRoutes() {
           path="/student"
           element={<PortalLayout role="student" />}
         >
+
           <Route
             index
             element={<Navigate to="dashboard" replace />}
@@ -728,6 +740,7 @@ function AppRoutes() {
               />
             );
           })}
+
         </Route>
       </Route>
 
@@ -738,6 +751,7 @@ function AppRoutes() {
           path="/admin"
           element={<PortalLayout role="admin" />}
         >
+
           <Route
             index
             element={<Navigate to="overview" replace />}
@@ -777,6 +791,7 @@ function AppRoutes() {
               />
             );
           })}
+
         </Route>
       </Route>
 

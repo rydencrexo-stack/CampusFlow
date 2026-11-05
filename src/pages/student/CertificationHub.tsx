@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 
 import {
   AlertCircle,
@@ -18,12 +24,23 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Upload,
   X,
+  LoaderCircle,
+  FileCheck2,
 } from "lucide-react";
 
-import { getCurrentSession, getStudentById } from "../../lib/auth";
-
-import { readStorage, writeStorage } from "../../lib/storage";
+import {
+  getStudentCertificationData,
+  updateCertificationProgress,
+  addCertificationBookmark,
+  removeCertificationBookmark,
+  submitCertificateEvidence,
+  type CertificationProgressRecord,
+  type CertificationBookmarkRecord,
+  type CertificateSubmissionRecord,
+  type CertificateReviewStatus,
+} from "../../lib/certifications";
 
 // =====================================================
 // TYPES
@@ -35,9 +52,15 @@ type CourseCategory =
   | "AI & Data"
   | "Networking";
 
-type CoursePricing = "Free" | "Paid" | "Free Course / Paid Certificate";
+type CoursePricing =
+  | "Free"
+  | "Paid"
+  | "Free Course / Paid Certificate";
 
-type LearningStatus = "Not started" | "In progress" | "Completed";
+type LearningStatus =
+  | "Not started"
+  | "In progress"
+  | "Completed";
 
 type CredentialType =
   | "Course Completion Certificate"
@@ -62,36 +85,9 @@ interface CertificationCourse {
   sample: boolean;
 }
 
-interface CertificationBookmark {
-  id: string;
-  studentId: string;
-  courseId: string;
-  savedAt: string;
-}
-
-interface CertificationProgress {
-  id: string;
-  studentId: string;
-  courseId: string;
-  status: LearningStatus;
-  updatedAt: string;
-}
-
-// =====================================================
-// STORAGE KEYS
-// =====================================================
-
-const BOOKMARKS_KEY = "campusflow_certification_bookmarks";
-
-const PROGRESS_KEY = "campusflow_certification_progress";
-
 // =====================================================
 // STARTER COURSE CATALOGUE
 // =====================================================
-
-// These are starter catalogue entries.
-// Verify current provider pricing and certificate terms
-// before treating any entry as a verified recommendation.
 
 const DEMO_COURSES: CertificationCourse[] = [
   {
@@ -198,7 +194,8 @@ const DEMO_COURSES: CertificationCourse[] = [
       "Explore introductory learning resources covering artificial intelligence and its practical applications.",
     duration: "Self-paced",
     level: "Beginner",
-    prerequisites: "No specific prerequisites for introductory resources.",
+    prerequisites:
+      "No specific prerequisites for introductory resources.",
     learningMode: "Online",
     credentialType: "Learning Achievement",
     credentialNote:
@@ -254,22 +251,6 @@ type ViewFilter = "All" | "Saved" | "My Learning";
 // HELPERS
 // =====================================================
 
-function getStudentId(): string {
-  const session = getCurrentSession();
-
-  if (!session?.authenticated || session.role !== "student") {
-    throw new Error("Please sign in with your student account.");
-  }
-
-  const student = getStudentById(session.userId);
-
-  if (!student || student.accountStatus !== "active") {
-    throw new Error("Your student account is unavailable or restricted.");
-  }
-
-  return session.userId;
-}
-
 function getCourseIcon(category: CourseCategory) {
   switch (category) {
     case "Cybersecurity":
@@ -299,6 +280,9 @@ function getPricingStyle(pricing: CoursePricing): string {
 
     case "Free Course / Paid Certificate":
       return "bg-amber-50 text-amber-700 border-amber-100";
+
+    default:
+      return "bg-slate-100 text-slate-500";
   }
 }
 
@@ -316,12 +300,42 @@ function getProgressStyle(status: LearningStatus): string {
 }
 
 function getProgress(
-  records: CertificationProgress[],
+  records: CertificationProgressRecord[],
   courseId: string,
 ): LearningStatus {
   return (
-    records.find((item) => item.courseId === courseId)?.status ?? "Not started"
+    records.find((item) => item.course_id === courseId)?.status ??
+    "Not started"
   );
+}
+
+function getSubmissionStyle(
+  status: CertificateReviewStatus,
+): string {
+  switch (status) {
+    case "Verified":
+      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+
+    case "Pending":
+      return "bg-amber-50 text-amber-700 border-amber-200";
+
+    case "Rejected":
+      return "bg-rose-50 text-rose-700 border-rose-200";
+
+    default:
+      return "bg-slate-100 text-slate-500";
+  }
+}
+
+function getCourseSubmissions(
+  submissions: CertificateSubmissionRecord[],
+  courseId: string,
+): CertificateSubmissionRecord[] {
+  return submissions
+    .filter((item) => item.course_id === courseId)
+    .sort((a, b) =>
+      b.submitted_at.localeCompare(a.submitted_at),
+    );
 }
 
 // =====================================================
@@ -345,7 +359,6 @@ function CourseCard({
 
   return (
     <article className="group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-slate-200/50 sm:p-6">
-      {/* Header */}
 
       <div className="flex items-start justify-between gap-3">
         <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-700">
@@ -362,23 +375,25 @@ function CourseCard({
               : "border-slate-200 text-slate-400 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-600"
           }`}
         >
-          {bookmarked ? <BookmarkCheck size={17} /> : <Bookmark size={17} />}
+          {bookmarked ? (
+            <BookmarkCheck size={17} />
+          ) : (
+            <Bookmark size={17} />
+          )}
         </button>
       </div>
-
-      {/* Category */}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <span className="rounded-lg bg-blue-50 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700">
           {course.category}
         </span>
 
-        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-semibold text-slate-500">
-          SAMPLE
-        </span>
+        {course.sample && (
+          <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-[9px] font-semibold text-slate-500">
+            SAMPLE
+          </span>
+        )}
       </div>
-
-      {/* Course information */}
 
       <h3 className="mt-4 break-words text-base font-bold leading-snug text-slate-900">
         {course.title}
@@ -392,8 +407,6 @@ function CourseCard({
         {course.description}
       </p>
 
-      {/* Badges */}
-
       <div className="mt-4 flex flex-wrap gap-2">
         <span
           className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold ${getPricingStyle(course.pricing)}`}
@@ -406,8 +419,6 @@ function CourseCard({
         </span>
       </div>
 
-      {/* Duration */}
-
       <div className="mt-4 flex flex-wrap items-center gap-2 text-[10px] text-slate-500">
         <span className="flex items-center gap-1.5">
           <Clock3 size={13} />
@@ -419,8 +430,6 @@ function CourseCard({
         <span>{course.learningMode}</span>
       </div>
 
-      {/* Progress */}
-
       <div className="mt-4">
         <span
           className={`rounded-full px-2.5 py-1 text-[9px] font-semibold ${getProgressStyle(progress)}`}
@@ -428,8 +437,6 @@ function CourseCard({
           {progress}
         </span>
       </div>
-
-      {/* Details button */}
 
       <div className="mt-auto pt-5">
         <button
@@ -441,6 +448,7 @@ function CourseCard({
           <ArrowUpRight size={14} />
         </button>
       </div>
+
     </article>
   );
 }
@@ -450,17 +458,24 @@ function CourseCard({
 // =====================================================
 
 export default function CertificationHub() {
-  const [studentId, setStudentId] = useState("");
+  const [bookmarks, setBookmarks] = useState<
+    CertificationBookmarkRecord[]
+  >([]);
 
-  const [bookmarks, setBookmarks] = useState<CertificationBookmark[]>([]);
+  const [progress, setProgress] = useState<
+    CertificationProgressRecord[]
+  >([]);
 
-  const [progress, setProgress] = useState<CertificationProgress[]>([]);
+  const [submissions, setSubmissions] = useState<
+    CertificateSubmissionRecord[]
+  >([]);
 
   const [search, setSearch] = useState("");
+  const [category, setCategory] =
+    useState<CategoryFilter>("All");
 
-  const [category, setCategory] = useState<CategoryFilter>("All");
-
-  const [pricing, setPricing] = useState<PricingFilter>("All");
+  const [pricing, setPricing] =
+    useState<PricingFilter>("All");
 
   const [view, setView] = useState<ViewFilter>("All");
 
@@ -468,49 +483,58 @@ export default function CertificationHub() {
     useState<CertificationCourse | null>(null);
 
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploadingCertificate, setUploadingCertificate] =
+    useState(false);
 
   const [error, setError] = useState("");
-
   const [success, setSuccess] = useState("");
 
+  const [certificateName, setCertificateName] = useState("");
+  const [certificateNumber, setCertificateNumber] = useState("");
+  const [issueDate, setIssueDate] = useState("");
+  const [certificateFile, setCertificateFile] =
+    useState<File | null>(null);
+
   // ===================================================
-  // LOAD STUDENT DATA
+  // LOAD STUDENT DATA FROM SUPABASE
   // ===================================================
 
   useEffect(() => {
-    try {
-      const currentStudentId = getStudentId();
+    let active = true;
 
-      setStudentId(currentStudentId);
+    async function loadStudentData() {
+      try {
+        setLoading(true);
+        setError("");
 
-      const savedBookmarks = readStorage<CertificationBookmark[]>(
-        BOOKMARKS_KEY,
-        [],
-      );
+        const result = await getStudentCertificationData();
 
-      const savedProgress = readStorage<CertificationProgress[]>(
-        PROGRESS_KEY,
-        [],
-      );
+        if (!active) return;
 
-      setBookmarks(
-        savedBookmarks.filter((item) => item.studentId === currentStudentId),
-      );
-
-      setProgress(
-        savedProgress.filter((item) => item.studentId === currentStudentId),
-      );
-
-      setError("");
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load Certification Hub.",
-      );
-    } finally {
-      setLoading(false);
+        setProgress(result.progress);
+        setBookmarks(result.bookmarks);
+        setSubmissions(result.submissions);
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load Certification Hub.",
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
     }
+
+    void loadStudentData();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // ===================================================
@@ -528,25 +552,43 @@ export default function CertificationHub() {
           course.provider,
           course.description,
           course.category,
-        ].some((value) => value.toLowerCase().includes(normalizedSearch));
+        ].some((value) =>
+          value.toLowerCase().includes(normalizedSearch),
+        );
 
       const matchesCategory =
         category === "All" || course.category === category;
 
-      const matchesPricing = pricing === "All" || course.pricing === pricing;
+      const matchesPricing =
+        pricing === "All" || course.pricing === pricing;
 
-      const isSaved = bookmarks.some((item) => item.courseId === course.id);
+      const isSaved = bookmarks.some(
+        (item) => item.course_id === course.id,
+      );
 
       const courseProgress = getProgress(progress, course.id);
 
       const matchesView =
         view === "All" ||
         (view === "Saved" && isSaved) ||
-        (view === "My Learning" && courseProgress !== "Not started");
+        (view === "My Learning" &&
+          courseProgress !== "Not started");
 
-      return matchesSearch && matchesCategory && matchesPricing && matchesView;
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesPricing &&
+        matchesView
+      );
     });
-  }, [search, category, pricing, view, bookmarks, progress]);
+  }, [
+    search,
+    category,
+    pricing,
+    view,
+    bookmarks,
+    progress,
+  ]);
 
   // ===================================================
   // COUNTS
@@ -560,59 +602,53 @@ export default function CertificationHub() {
     (item) => item.status === "Completed",
   ).length;
 
+  const verifiedCertificateCount = submissions.filter(
+    (item) => item.status === "Verified",
+  ).length;
+
   // ===================================================
   // BOOKMARK MANAGEMENT
   // ===================================================
 
-  function handleBookmark(courseId: string) {
-    if (!studentId) return;
-
+  async function handleBookmark(courseId: string) {
     setError("");
     setSuccess("");
+    setSaving(true);
 
     try {
-      const allBookmarks = readStorage<CertificationBookmark[]>(
-        BOOKMARKS_KEY,
-        [],
+      const exists = bookmarks.some(
+        (item) => item.course_id === courseId,
       );
-
-      const exists = allBookmarks.some(
-        (item) => item.studentId === studentId && item.courseId === courseId,
-      );
-
-      let nextBookmarks: CertificationBookmark[];
 
       if (exists) {
-        nextBookmarks = allBookmarks.filter(
-          (item) =>
-            !(item.studentId === studentId && item.courseId === courseId),
+        await removeCertificationBookmark(courseId);
+
+        setBookmarks((current) =>
+          current.filter((item) => item.course_id !== courseId),
         );
 
         setSuccess("Course removed from your saved list.");
       } else {
-        const newBookmark: CertificationBookmark = {
-          id: crypto.randomUUID(),
-          studentId,
-          courseId,
-          savedAt: new Date().toISOString(),
-        };
+        const record =
+          await addCertificationBookmark(courseId);
 
-        nextBookmarks = [newBookmark, ...allBookmarks];
+        setBookmarks((current) => [
+          record,
+          ...current.filter(
+            (item) => item.course_id !== courseId,
+          ),
+        ]);
 
         setSuccess("Course saved successfully.");
       }
-
-      if (!writeStorage(BOOKMARKS_KEY, nextBookmarks)) {
-        throw new Error("Unable to save your bookmark.");
-      }
-
-      setBookmarks(
-        nextBookmarks.filter((item) => item.studentId === studentId),
-      );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "Unable to update bookmark.",
+        err instanceof Error
+          ? err.message
+          : "Unable to update your bookmark.",
       );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -620,56 +656,97 @@ export default function CertificationHub() {
   // PROGRESS MANAGEMENT
   // ===================================================
 
-  function updateProgress(
-    courseId: string,
+  async function handleProgress(
+    course: CertificationCourse,
     status: "In progress" | "Completed",
   ) {
-    if (!studentId) return;
-
     setError("");
     setSuccess("");
+    setSaving(true);
 
     try {
-      const allProgress = readStorage<CertificationProgress[]>(
-        PROGRESS_KEY,
-        [],
-      );
-
-      const existing = allProgress.find(
-        (item) => item.studentId === studentId && item.courseId === courseId,
-      );
-
-      const updatedRecord: CertificationProgress = {
-        id: existing?.id ?? crypto.randomUUID(),
-        studentId,
-        courseId,
+      const record = await updateCertificationProgress(
+        {
+          courseId: course.id,
+          courseTitle: course.title,
+          provider: course.provider,
+        },
         status,
-        updatedAt: new Date().toISOString(),
-      };
+      );
 
-      const nextProgress = existing
-        ? allProgress.map((item) =>
-            item.id === existing.id ? updatedRecord : item,
-          )
-        : [updatedRecord, ...allProgress];
-
-      if (!writeStorage(PROGRESS_KEY, nextProgress)) {
-        throw new Error("Unable to save your learning progress.");
-      }
-
-      setProgress(nextProgress.filter((item) => item.studentId === studentId));
+      setProgress((current) => [
+        record,
+        ...current.filter(
+          (item) => item.course_id !== course.id,
+        ),
+      ]);
 
       setSuccess(
         status === "Completed"
-          ? "Course marked as completed."
+          ? "Course marked as completed. You can now submit your certificate for verification."
           : "Course added to your learning list.",
       );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to update course progress.",
+          : "Unable to update your learning progress.",
       );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ===================================================
+  // CERTIFICATE SUBMISSION
+  // ===================================================
+
+  async function handleCertificateSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (!selectedCourse || !certificateFile) {
+      setError("Please select your certificate file.");
+      return;
+    }
+
+    setUploadingCertificate(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const submission = await submitCertificateEvidence({
+        courseId: selectedCourse.id,
+        courseTitle: selectedCourse.title,
+        provider: selectedCourse.provider,
+        certificateName,
+        certificateNumber,
+        issueDate,
+        file: certificateFile,
+      });
+
+      setSubmissions((current) => [
+        submission,
+        ...current,
+      ]);
+
+      setCertificateName("");
+      setCertificateNumber("");
+      setIssueDate("");
+      setCertificateFile(null);
+
+      setSuccess(
+        "Certificate submitted successfully. It is now pending Admin verification.",
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to submit certificate evidence.",
+      );
+    } finally {
+      setUploadingCertificate(false);
     }
   }
 
@@ -682,8 +759,40 @@ export default function CertificationHub() {
     : "Not started";
 
   const selectedBookmarked = selectedCourse
-    ? bookmarks.some((item) => item.courseId === selectedCourse.id)
+    ? bookmarks.some(
+        (item) => item.course_id === selectedCourse.id,
+      )
     : false;
+
+  const selectedSubmissions = selectedCourse
+    ? getCourseSubmissions(submissions, selectedCourse.id)
+    : [];
+
+  const latestSubmission = selectedSubmissions[0] ?? null;
+
+  const hasVerifiedCertificate = selectedSubmissions.some(
+    (item) => item.status === "Verified",
+  );
+
+  const hasPendingCertificate = selectedSubmissions.some(
+    (item) => item.status === "Pending",
+  );
+
+  // ===================================================
+  // OPEN COURSE DETAILS
+  // ===================================================
+
+  function openCourseDetails(course: CertificationCourse) {
+    setSelectedCourse(course);
+
+    setCertificateName("");
+    setCertificateNumber("");
+    setIssueDate("");
+    setCertificateFile(null);
+
+    setError("");
+    setSuccess("");
+  }
 
   // ===================================================
   // RESET FILTERS
@@ -702,9 +811,11 @@ export default function CertificationHub() {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 pb-8">
+
       {/* PAGE HEADER */}
 
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600">
             <GraduationCap size={16} />
@@ -728,15 +839,16 @@ export default function CertificationHub() {
             Invest in your learning
           </span>
         </div>
+
       </div>
 
       {/* SUMMARY */}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-2 text-blue-600">
             <BookOpen size={16} />
-
             <span className="text-[10px] font-medium text-slate-500 sm:text-xs">
               Resources
             </span>
@@ -750,19 +862,19 @@ export default function CertificationHub() {
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-2 text-emerald-600">
             <CheckCircle2 size={16} />
-
             <span className="text-[10px] font-medium text-slate-500 sm:text-xs">
               Free resources
             </span>
           </div>
 
-          <p className="mt-3 text-2xl font-bold text-slate-900">{freeCount}</p>
+          <p className="mt-3 text-2xl font-bold text-slate-900">
+            {freeCount}
+          </p>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-2 text-violet-600">
             <BookmarkCheck size={16} />
-
             <span className="text-[10px] font-medium text-slate-500 sm:text-xs">
               Saved
             </span>
@@ -776,7 +888,6 @@ export default function CertificationHub() {
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="flex items-center gap-2 text-amber-600">
             <Award size={16} />
-
             <span className="text-[10px] font-medium text-slate-500 sm:text-xs">
               Completed
             </span>
@@ -786,6 +897,23 @@ export default function CertificationHub() {
             {completedCount}
           </p>
         </div>
+
+      </div>
+
+      {/* VERIFIED CERTIFICATE SUMMARY */}
+
+      <div className="flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2 text-emerald-700">
+          <FileCheck2 size={18} />
+
+          <span className="text-xs font-semibold">
+            Admin-verified certificates
+          </span>
+        </div>
+
+        <span className="text-lg font-bold text-emerald-800">
+          {verifiedCertificateCount}
+        </span>
       </div>
 
       {/* ERROR */}
@@ -796,7 +924,16 @@ export default function CertificationHub() {
           className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-xs text-red-700"
         >
           <AlertCircle size={15} className="mt-0.5 shrink-0" />
-          {error}
+          <span>{error}</span>
+
+          <button
+            type="button"
+            onClick={() => setError("")}
+            className="ml-auto"
+            aria-label="Dismiss error"
+          >
+            <X size={15} />
+          </button>
         </div>
       )}
 
@@ -808,14 +945,25 @@ export default function CertificationHub() {
           className="flex items-start gap-2 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs text-emerald-700"
         >
           <CheckCircle2 size={15} className="mt-0.5 shrink-0" />
-          {success}
+          <span>{success}</span>
+
+          <button
+            type="button"
+            onClick={() => setSuccess("")}
+            className="ml-auto"
+            aria-label="Dismiss success message"
+          >
+            <X size={15} />
+          </button>
         </div>
       )}
 
       {/* SEARCH AND FILTERS */}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+
         <div className="flex flex-col gap-3 sm:flex-row">
+
           <div className="relative flex-1">
             <Search
               size={16}
@@ -847,6 +995,7 @@ export default function CertificationHub() {
               ))}
             </select>
           </div>
+
         </div>
 
         {/* PRICING FILTER */}
@@ -875,6 +1024,7 @@ export default function CertificationHub() {
         {/* VIEW FILTER */}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+
           <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-50 p-1">
             {(
               [
@@ -911,12 +1061,15 @@ export default function CertificationHub() {
               Reset
             </button>
           </div>
+
         </div>
+
       </section>
 
       {/* COURSE CATALOGUE */}
 
       <section>
+
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-slate-900">
@@ -930,11 +1083,13 @@ export default function CertificationHub() {
         </div>
 
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-xs text-slate-400">
+          <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-8 text-xs text-slate-400">
+            <LoaderCircle size={24} className="animate-spin text-blue-600" />
             Loading Certification Hub...
           </div>
         ) : filteredCourses.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center">
+
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-400">
               <GraduationCap size={24} />
             </div>
@@ -954,6 +1109,7 @@ export default function CertificationHub() {
             >
               Clear filters
             </button>
+
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -962,15 +1118,16 @@ export default function CertificationHub() {
                 key={course.id}
                 course={course}
                 bookmarked={bookmarks.some(
-                  (item) => item.courseId === course.id,
+                  (item) => item.course_id === course.id,
                 )}
                 progress={getProgress(progress, course.id)}
-                onBookmark={handleBookmark}
-                onDetails={setSelectedCourse}
+                onBookmark={(id) => void handleBookmark(id)}
+                onDetails={openCourseDetails}
               />
             ))}
           </div>
         )}
+
       </section>
 
       {/* COURSE DETAILS MODAL */}
@@ -979,20 +1136,26 @@ export default function CertificationHub() {
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-3 sm:p-5"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
+            if (
+              event.target === event.currentTarget &&
+              !uploadingCertificate
+            ) {
               setSelectedCourse(null);
             }
           }}
         >
+
           <section
             role="dialog"
             aria-modal="true"
             aria-labelledby="certification-title"
             className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl"
           >
+
             {/* Modal header */}
 
             <div className="flex items-center justify-between border-b border-slate-100 p-4 sm:p-5">
+
               <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-600">
                 Learning resource details
               </span>
@@ -1000,17 +1163,21 @@ export default function CertificationHub() {
               <button
                 type="button"
                 onClick={() => setSelectedCourse(null)}
+                disabled={uploadingCertificate}
                 aria-label="Close course details"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
               >
                 <X size={19} />
               </button>
+
             </div>
 
             {/* Modal content */}
 
-            <div className="max-h-[75vh] overflow-y-auto p-5 sm:p-7">
+            <div className="max-h-[78vh] overflow-y-auto p-5 sm:p-7">
+
               <div className="flex flex-wrap items-center gap-2">
+
                 <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-[10px] font-semibold text-blue-700">
                   {selectedCourse.category}
                 </span>
@@ -1021,9 +1188,12 @@ export default function CertificationHub() {
                   {selectedCourse.pricing}
                 </span>
 
-                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-semibold text-slate-500">
-                  SAMPLE LISTING
-                </span>
+                {selectedCourse.sample && (
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[9px] font-semibold text-slate-500">
+                    SAMPLE LISTING
+                  </span>
+                )}
+
               </div>
 
               <h2
@@ -1041,8 +1211,11 @@ export default function CertificationHub() {
               {/* Information grid */}
 
               <div className="mt-5 grid grid-cols-2 gap-3">
+
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[10px] text-slate-400">Duration</p>
+                  <p className="text-[10px] text-slate-400">
+                    Duration
+                  </p>
 
                   <p className="mt-1 text-xs font-semibold text-slate-800">
                     {selectedCourse.duration}
@@ -1050,7 +1223,9 @@ export default function CertificationHub() {
                 </div>
 
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[10px] text-slate-400">Difficulty</p>
+                  <p className="text-[10px] text-slate-400">
+                    Difficulty
+                  </p>
 
                   <p className="mt-1 text-xs font-semibold text-slate-800">
                     {selectedCourse.level}
@@ -1058,7 +1233,9 @@ export default function CertificationHub() {
                 </div>
 
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[10px] text-slate-400">Learning mode</p>
+                  <p className="text-[10px] text-slate-400">
+                    Learning mode
+                  </p>
 
                   <p className="mt-1 text-xs font-semibold text-slate-800">
                     {selectedCourse.learningMode}
@@ -1066,12 +1243,15 @@ export default function CertificationHub() {
                 </div>
 
                 <div className="rounded-xl bg-slate-50 p-3">
-                  <p className="text-[10px] text-slate-400">My progress</p>
+                  <p className="text-[10px] text-slate-400">
+                    My progress
+                  </p>
 
                   <p className="mt-1 text-xs font-semibold text-slate-800">
                     {selectedProgress}
                   </p>
                 </div>
+
               </div>
 
               {/* About */}
@@ -1098,13 +1278,16 @@ export default function CertificationHub() {
                 </p>
               </div>
 
-              {/* Credential distinction */}
+              {/* Credential information */}
 
               <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50 p-4 dark:!border-slate-700 dark:!bg-slate-800">
+
                 <div className="flex items-center gap-2 text-blue-700 dark:!text-blue-300">
                   <Award size={16} />
 
-                  <h3 className="text-xs font-bold">Credential information</h3>
+                  <h3 className="text-xs font-bold">
+                    Credential information
+                  </h3>
                 </div>
 
                 <p className="mt-2 text-xs font-semibold text-slate-800 dark:!text-white">
@@ -1114,9 +1297,10 @@ export default function CertificationHub() {
                 <p className="mt-2 text-[11px] leading-relaxed text-slate-600 dark:!text-slate-300">
                   {selectedCourse.credentialNote}
                 </p>
+
               </div>
 
-              {/* Sample data notice */}
+              {/* Provider notice */}
 
               <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-3">
                 <p className="text-[10px] leading-relaxed text-amber-800">
@@ -1127,24 +1311,34 @@ export default function CertificationHub() {
                 </p>
               </div>
 
-              {/* Progress controls */}
+              {/* Learning progress */}
 
               <div className="mt-6 rounded-xl border border-slate-200 p-4">
+
                 <h3 className="text-xs font-bold text-slate-800">
                   My learning progress
                 </h3>
 
                 <p className="mt-1 text-[10px] leading-relaxed text-slate-400">
-                  Track your own learning progress in CampusFlow. Marking a
-                  course complete does not issue a provider certificate.
+                  Track your progress in CampusFlow. Course completion is
+                  self-reported and does not automatically issue or verify
+                  a provider certificate.
                 </p>
 
                 <div className="mt-4 grid grid-cols-2 gap-2">
+
                   <button
                     type="button"
-                    disabled={selectedProgress === "In progress"}
+                    disabled={
+                      saving ||
+                      selectedProgress === "In progress" ||
+                      selectedProgress === "Completed"
+                    }
                     onClick={() =>
-                      updateProgress(selectedCourse.id, "In progress")
+                      void handleProgress(
+                        selectedCourse,
+                        "In progress",
+                      )
                     }
                     className="min-h-10 rounded-xl border border-slate-200 px-3 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -1153,14 +1347,21 @@ export default function CertificationHub() {
 
                   <button
                     type="button"
-                    disabled={selectedProgress === "Completed"}
+                    disabled={
+                      saving ||
+                      selectedProgress === "Completed"
+                    }
                     onClick={() =>
-                      updateProgress(selectedCourse.id, "Completed")
+                      void handleProgress(
+                        selectedCourse,
+                        "Completed",
+                      )
                     }
                     className="min-h-10 rounded-xl bg-emerald-600 px-3 text-[10px] font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Mark completed
                   </button>
+
                 </div>
 
                 {selectedProgress !== "Not started" && (
@@ -1168,15 +1369,236 @@ export default function CertificationHub() {
                     Current status: {selectedProgress}
                   </p>
                 )}
+
               </div>
 
-              {/* Actions */}
+              {/* CERTIFICATE VERIFICATION */}
+
+              {selectedProgress === "Completed" && (
+                <div className="mt-5 rounded-xl border border-slate-200 p-4">
+
+                  <div className="flex items-center gap-2">
+                    <FileCheck2 size={17} className="text-blue-600" />
+
+                    <h3 className="text-xs font-bold text-slate-800">
+                      Certificate verification
+                    </h3>
+                  </div>
+
+                  <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+                    Upload the certificate issued by the course provider.
+                    CampusFlow Admin will review the evidence.
+                  </p>
+
+                  {/* Existing submission state */}
+
+                  {latestSubmission && (
+                    <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+
+                        <p className="text-xs font-semibold text-slate-800">
+                          {latestSubmission.certificate_name}
+                        </p>
+
+                        <span
+                          className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold ${getSubmissionStyle(latestSubmission.status)}`}
+                        >
+                          {latestSubmission.status}
+                        </span>
+
+                      </div>
+
+                      {latestSubmission.certificate_number && (
+                        <p className="mt-2 text-[10px] text-slate-500">
+                          Certificate number:{" "}
+                          {latestSubmission.certificate_number}
+                        </p>
+                      )}
+
+                      {latestSubmission.issue_date && (
+                        <p className="mt-1 text-[10px] text-slate-500">
+                          Issue date:{" "}
+                          {latestSubmission.issue_date}
+                        </p>
+                      )}
+
+                      {latestSubmission.status === "Pending" && (
+                        <p className="mt-2 text-[10px] leading-relaxed text-amber-700">
+                          Your certificate evidence has been submitted.
+                          It is waiting for Admin review.
+                        </p>
+                      )}
+
+                      {latestSubmission.status === "Verified" && (
+                        <p className="mt-2 text-[10px] leading-relaxed text-emerald-700">
+                          Your certificate evidence has been verified
+                          by CampusFlow administration.
+                        </p>
+                      )}
+
+                      {latestSubmission.status === "Rejected" && (
+                        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3">
+
+                          <p className="text-[10px] font-bold text-rose-700">
+                            Admin review feedback
+                          </p>
+
+                          <p className="mt-1 text-[10px] leading-relaxed text-rose-700">
+                            {latestSubmission.review_reason}
+                          </p>
+
+                          <p className="mt-2 text-[10px] text-rose-600">
+                            You may submit corrected certificate evidence.
+                          </p>
+
+                        </div>
+                      )}
+
+                    </div>
+                  )}
+
+                  {hasVerifiedCertificate && (
+                    <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-700">
+                      <CheckCircle2 size={17} />
+
+                      <span className="text-[10px] font-semibold">
+                        Certificate verified successfully
+                      </span>
+                    </div>
+                  )}
+
+                  {!hasVerifiedCertificate &&
+                    !hasPendingCertificate && (
+                    <form
+                      onSubmit={handleCertificateSubmit}
+                      className="mt-4 space-y-3"
+                    >
+
+                      <div>
+                        <label className="mb-1.5 block text-[10px] font-semibold text-slate-700">
+                          Certificate name *
+                        </label>
+
+                        <input
+                          required
+                          maxLength={200}
+                          value={certificateName}
+                          onChange={(event) =>
+                            setCertificateName(event.target.value)
+                          }
+                          placeholder="Name printed on the certificate"
+                          className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-[10px] font-semibold text-slate-700">
+                          Certificate number (optional)
+                        </label>
+
+                        <input
+                          maxLength={150}
+                          value={certificateNumber}
+                          onChange={(event) =>
+                            setCertificateNumber(event.target.value)
+                          }
+                          placeholder="Certificate ID or reference number"
+                          className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-[10px] font-semibold text-slate-700">
+                          Issue date (optional)
+                        </label>
+
+                        <input
+                          type="date"
+                          value={issueDate}
+                          onChange={(event) =>
+                            setIssueDate(event.target.value)
+                          }
+                          className="min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-[10px] font-semibold text-slate-700">
+                          Certificate file *
+                        </label>
+
+                        <input
+                          required
+                          type="file"
+                          accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                          onChange={(event) =>
+                            setCertificateFile(
+                              event.target.files?.[0] ?? null,
+                            )
+                          }
+                          className="block w-full rounded-lg border border-slate-200 bg-white p-2 text-[10px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-[10px] file:font-semibold file:text-blue-700"
+                        />
+
+                        <p className="mt-1 text-[9px] text-slate-400">
+                          PDF, JPEG, PNG or WebP. Maximum 10 MB.
+                        </p>
+                      </div>
+
+                      {certificateFile && (
+                        <p className="text-[10px] text-blue-700">
+                          Selected: {certificateFile.name}
+                        </p>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={
+                          uploadingCertificate ||
+                          !certificateFile
+                        }
+                        className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {uploadingCertificate ? (
+                          <>
+                            <LoaderCircle
+                              size={15}
+                              className="animate-spin"
+                            />
+                            Uploading certificate...
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={15} />
+                            Submit certificate for verification
+                          </>
+                        )}
+                      </button>
+
+                    </form>
+                  )}
+
+                  {hasPendingCertificate && (
+                    <p className="mt-3 text-[10px] text-amber-700">
+                      Please wait for Admin review before submitting
+                      another certificate for this course.
+                    </p>
+                  )}
+
+                </div>
+              )}
+
+              {/* ACTIONS */}
 
               <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+
                 <button
                   type="button"
-                  onClick={() => handleBookmark(selectedCourse.id)}
-                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                  disabled={saving}
+                  onClick={() =>
+                    void handleBookmark(selectedCourse.id)
+                  }
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
                 >
                   {selectedBookmarked ? (
                     <>
@@ -1195,23 +1617,33 @@ export default function CertificationHub() {
                   href={selectedCourse.providerUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() =>
-                    updateProgress(selectedCourse.id, "In progress")
-                  }
+                  onClick={() => {
+                    if (selectedProgress === "Not started") {
+                      void handleProgress(
+                        selectedCourse,
+                        "In progress",
+                      );
+                    }
+                  }}
                   className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-700"
                 >
                   Visit provider
                   <ExternalLink size={14} />
                 </a>
+
               </div>
 
               <p className="mt-3 text-[10px] leading-relaxed text-slate-400">
                 Enrollment takes place on the external provider's website.
-                CampusFlow does not issue the provider's certificate or verify
-                completion automatically.
+                CampusFlow does not issue provider certificates or verify
+                completion automatically. Admin verification is based on
+                the evidence submitted by the student.
               </p>
+
             </div>
+
           </section>
+
         </div>
       )}
 
@@ -1222,6 +1654,7 @@ export default function CertificationHub() {
         Course listings and credential terms must be verified with their
         respective providers.
       </p>
+
     </div>
   );
 }
