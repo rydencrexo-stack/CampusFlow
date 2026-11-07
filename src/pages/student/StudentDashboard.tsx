@@ -1,5 +1,4 @@
-
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -13,16 +12,25 @@ import {
   CheckCircle2,
   Clock3,
   ExternalLink,
+  GraduationCap,
   MessageSquare,
-  Sparkles,
   ShieldCheck,
+  Sparkles,
   Trophy,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabase";
+
 import { getStudentIssues } from "../../lib/issues";
 import { getPublishedOpportunities } from "../../lib/career";
+import { getPublishedCampusEvents, type CampusEvent } from "../../lib/calendar";
+import {
+  getStudentCertificationProgress,
+  getStudentCertificateSubmissions,
+  type CertificationProgressRecord,
+  type CertificateSubmissionRecord,
+} from "../../lib/certifications";
 
 // =====================================================
 // TYPES
@@ -49,6 +57,17 @@ type CareerOpportunity = Awaited<
   ReturnType<typeof getPublishedOpportunities>
 >[number];
 
+type IconComponent = ComponentType<{ size?: number; strokeWidth?: number; className?: string }>;
+
+interface StatCardProps {
+  label: string;
+  value: string;
+  detail: string;
+  icon: IconComponent;
+  iconStyle: string;
+  to: string;
+}
+
 // =====================================================
 // HELPERS
 // =====================================================
@@ -56,7 +75,7 @@ type CareerOpportunity = Awaited<
 function getStudentInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
 
-  if (!parts.length) return "CF";
+  if (parts.length === 0) return "CF";
 
   return parts.length === 1
     ? parts[0].slice(0, 2).toUpperCase()
@@ -81,7 +100,7 @@ function getFormattedDate(): string {
   }).format(new Date());
 }
 
-function formatDate(value?: string): string {
+function formatDate(value?: string | null): string {
   if (!value) return "Date unavailable";
 
   const date = new Date(value);
@@ -90,11 +109,40 @@ function formatDate(value?: string): string {
     return "Date unavailable";
   }
 
-  return date.toLocaleDateString("en-IN", {
+  return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
-  });
+  }).format(date);
+}
+
+function formatEventDate(value: string): string {
+  const date = new Date(`${value}T00:00:00`);
+
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(date);
+}
+
+function getEventStart(event: CampusEvent): Date | null {
+  const date = new Date(`${event.date}T${event.startTime}:00`);
+
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatEventTime(event: CampusEvent): string {
+  const start = getEventStart(event);
+
+  if (!start) return event.startTime;
+
+  return new Intl.DateTimeFormat("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(start);
 }
 
 function getIssueStatusLabel(status: string): string {
@@ -112,22 +160,22 @@ function getIssueStatusLabel(status: string): string {
 function getIssueStatusStyle(status: string): string {
   switch (status) {
     case "submitted":
-      return "bg-slate-100 text-slate-600";
+      return "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
 
     case "under-review":
-      return "bg-blue-50 text-blue-700";
+      return "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300";
 
     case "in-progress":
-      return "bg-amber-50 text-amber-700";
+      return "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300";
 
     case "resolved":
-      return "bg-emerald-50 text-emerald-700";
+      return "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300";
 
     case "rejected":
-      return "bg-red-50 text-red-700";
+      return "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300";
 
     default:
-      return "bg-slate-100 text-slate-600";
+      return "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
   }
 }
 
@@ -161,11 +209,19 @@ function getVerificationStatusLabel(status?: string): string {
   }
 }
 
-function getErrorMessage(
-  error: unknown,
-  fallback: string,
-): string {
-  return error instanceof Error ? error.message : fallback;
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof Error) return error.message;
+
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+
+  return fallback;
 }
 
 function isOpenIssue(issue: StudentIssue): boolean {
@@ -184,26 +240,28 @@ function isCreatedThisMonth(value: string): boolean {
 }
 
 // =====================================================
-// SECTION HEADING
+// REUSABLE COMPONENTS
 // =====================================================
 
 function SectionHeading({
   title,
   action,
+  to,
 }: {
   title: string;
   action?: string;
+  to?: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 className="text-sm font-semibold tracking-tight text-slate-800">
+      <h2 className="text-sm font-semibold tracking-tight text-slate-800 dark:text-slate-100">
         {title}
       </h2>
 
-      {action && (
+      {action && to && (
         <Link
-          to="/student/calendar"
-          className="flex items-center gap-1 text-xs font-semibold text-blue-600 transition hover:text-blue-800"
+          to={to}
+          className="flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600 transition hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
         >
           {action}
           <ArrowUpRight size={14} />
@@ -213,25 +271,19 @@ function SectionHeading({
   );
 }
 
-// =====================================================
-// STAT CARD
-// =====================================================
-
 function StatCard({
   label,
   value,
   detail,
   icon: Icon,
   iconStyle,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  icon: typeof MessageSquare;
-  iconStyle: string;
-}) {
+  to,
+}: StatCardProps) {
   return (
-    <div className="group rounded-xl border border-slate-200/80 bg-white p-4 transition-all duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-200/50">
+    <Link
+      to={to}
+      className="group rounded-xl border border-slate-200/80 bg-white p-4 transition-all duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg hover:shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-900"
+    >
       <div className="flex items-start justify-between">
         <div className={`rounded-xl p-2.5 ${iconStyle}`}>
           <Icon size={19} strokeWidth={1.8} />
@@ -244,18 +296,68 @@ function StatCard({
       </div>
 
       <div className="mt-4">
-        <p className="text-2xl font-bold tracking-tight text-slate-900">
+        <p className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
           {value}
         </p>
 
-        <p className="mt-1 text-xs font-medium text-slate-600">
+        <p className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">
           {label}
         </p>
 
-        <p className="mt-1 text-[10px] text-slate-400">
+        <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
           {detail}
         </p>
       </div>
+    </Link>
+  );
+}
+
+function EmptyState({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: IconComponent;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex min-h-36 flex-col items-center justify-center px-4 py-7 text-center">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+        <Icon size={20} />
+      </div>
+
+      <h3 className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {title}
+      </h3>
+
+      <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-400">
+        {description}
+      </p>
+    </div>
+  );
+}
+
+function LoadingText({ children }: { children: string }) {
+  return (
+    <p className="py-8 text-center text-xs text-slate-400">
+      {children}
+    </p>
+  );
+}
+
+function ErrorNotice({ message }: { message: string }) {
+  return (
+    <div
+      role="alert"
+      className="rounded-lg border border-red-100 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
+    >
+      <div className="flex items-center gap-2 font-semibold">
+        <AlertCircle size={14} />
+        Unable to load this section
+      </div>
+
+      <p className="mt-1 break-words">{message}</p>
     </div>
   );
 }
@@ -268,37 +370,41 @@ export default function StudentDashboard() {
   const { user, profile, loading: authLoading } = useAuth();
 
   // ---------------------------------------------------
-  // DATA STATES
+  // DATA
   // ---------------------------------------------------
 
   const [issues, setIssues] = useState<StudentIssue[]>([]);
-  const [opportunities, setOpportunities] = useState<
-    CareerOpportunity[]
+  const [opportunities, setOpportunities] = useState<CareerOpportunity[]>([]);
+  const [events, setEvents] = useState<CampusEvent[]>([]);
+
+  const [certificationProgress, setCertificationProgress] = useState<
+    CertificationProgressRecord[]
   >([]);
 
-  const [issuesLoading, setIssuesLoading] = useState(true);
-  const [opportunitiesLoading, setOpportunitiesLoading] =
-    useState(true);
-
-  const [issuesError, setIssuesError] = useState("");
-  const [opportunitiesError, setOpportunitiesError] = useState("");
-
-  // ---------------------------------------------------
-  // HACKQUEST STATES
-  // ---------------------------------------------------
-
-  const [ctfPoints, setCtfPoints] = useState(0);
-  const [hackQuestProgress, setHackQuestProgress] = useState(0);
+  const [certificateSubmissions, setCertificateSubmissions] = useState<
+    CertificateSubmissionRecord[]
+  >([]);
 
   const [leaderboard, setLeaderboard] = useState<
     HackQuestLeaderboardEntry[]
   >([]);
 
-  const [progressLoading, setProgressLoading] = useState(true);
-  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
+  // ---------------------------------------------------
+  // LOADING AND ERROR STATES
+  // ---------------------------------------------------
 
+  const [loading, setLoading] = useState(true);
+
+  const [issuesError, setIssuesError] = useState("");
+  const [opportunitiesError, setOpportunitiesError] = useState("");
+  const [eventsError, setEventsError] = useState("");
+  const [certificationError, setCertificationError] = useState("");
+  const [submissionError, setSubmissionError] = useState("");
   const [progressError, setProgressError] = useState("");
   const [leaderboardError, setLeaderboardError] = useState("");
+
+  const [ctfPoints, setCtfPoints] = useState(0);
+  const [hackQuestProgress, setHackQuestProgress] = useState(0);
 
   // ---------------------------------------------------
   // AUTHENTICATION
@@ -309,8 +415,7 @@ export default function StudentDashboard() {
     profile?.role === "student" &&
     profile.account_status === "active";
 
-  const firstName =
-    profile?.first_name?.trim() || "Student";
+  const firstName = profile?.first_name?.trim() || "Student";
 
   const courseName =
     profile?.course === "Other" && profile.custom_course
@@ -337,34 +442,37 @@ export default function StudentDashboard() {
 
     async function loadDashboardData() {
       if (!user || !isActiveStudent) {
-        setIssuesLoading(false);
-        setOpportunitiesLoading(false);
-        setProgressLoading(false);
-        setLeaderboardLoading(false);
+        setLoading(false);
 
         setIssuesError("An active student account is required.");
-        setOpportunitiesError("An active student account is required.");
+        setOpportunitiesError("Student access is required.");
+        setEventsError("Student access is required.");
+        setCertificationError("Student access is required.");
+        setSubmissionError("Student access is required.");
         setProgressError("Your HackQuest score is unavailable.");
         setLeaderboardError("Student access is required.");
 
         return;
       }
 
-      setIssuesLoading(true);
-      setOpportunitiesLoading(true);
-      setProgressLoading(true);
-      setLeaderboardLoading(true);
+      setLoading(true);
 
       setIssuesError("");
       setOpportunitiesError("");
+      setEventsError("");
+      setCertificationError("");
+      setSubmissionError("");
       setProgressError("");
       setLeaderboardError("");
 
-      // Independent requests: a failure in one module
-      // should not prevent the other sections from loading.
+      // Every dashboard module loads independently.
+      // One failed service should not prevent other modules from rendering.
       const results = await Promise.allSettled([
         getStudentIssues(),
         getPublishedOpportunities(),
+        getPublishedCampusEvents(),
+        getStudentCertificationProgress(),
+        getStudentCertificateSubmissions(),
         supabase.rpc("get_my_hackquest_progress"),
         supabase.rpc("get_hackquest_leaderboard_v2"),
       ]);
@@ -374,6 +482,9 @@ export default function StudentDashboard() {
       const [
         issuesResult,
         opportunitiesResult,
+        eventsResult,
+        certificationResult,
+        submissionsResult,
         progressResult,
         leaderboardResult,
       ] = results;
@@ -391,8 +502,6 @@ export default function StudentDashboard() {
         );
       }
 
-      setIssuesLoading(false);
-
       // CAREER OPPORTUNITIES
       if (opportunitiesResult.status === "fulfilled") {
         setOpportunities(opportunitiesResult.value);
@@ -406,7 +515,44 @@ export default function StudentDashboard() {
         );
       }
 
-      setOpportunitiesLoading(false);
+      // CAMPUS EVENTS
+      if (eventsResult.status === "fulfilled") {
+        setEvents(eventsResult.value);
+      } else {
+        setEvents([]);
+        setEventsError(
+          getErrorMessage(
+            eventsResult.reason,
+            "Unable to load campus events.",
+          ),
+        );
+      }
+
+      // CERTIFICATION PROGRESS
+      if (certificationResult.status === "fulfilled") {
+        setCertificationProgress(certificationResult.value);
+      } else {
+        setCertificationProgress([]);
+        setCertificationError(
+          getErrorMessage(
+            certificationResult.reason,
+            "Unable to load your learning progress.",
+          ),
+        );
+      }
+
+      // CERTIFICATE SUBMISSIONS
+      if (submissionsResult.status === "fulfilled") {
+        setCertificateSubmissions(submissionsResult.value);
+      } else {
+        setCertificateSubmissions([]);
+        setSubmissionError(
+          getErrorMessage(
+            submissionsResult.reason,
+            "Unable to load certificate verification status.",
+          ),
+        );
+      }
 
       // HACKQUEST PERSONAL PROGRESS
       if (progressResult.status === "fulfilled") {
@@ -417,13 +563,9 @@ export default function StudentDashboard() {
           setHackQuestProgress(0);
           setProgressError(result.error.message);
         } else {
-          const progress =
-            result.data as HackQuestProgress | null;
+          const progress = result.data as HackQuestProgress | null;
 
-          const completed = Number(
-            progress?.completed_levels ?? 0,
-          );
-
+          const completed = Number(progress?.completed_levels ?? 0);
           const points = Number(progress?.points ?? 0);
 
           if (
@@ -456,8 +598,6 @@ export default function StudentDashboard() {
         );
       }
 
-      setProgressLoading(false);
-
       // HACKQUEST LEADERBOARD
       if (leaderboardResult.status === "fulfilled") {
         const result = leaderboardResult.value;
@@ -483,7 +623,7 @@ export default function StudentDashboard() {
         );
       }
 
-      setLeaderboardLoading(false);
+      setLoading(false);
     }
 
     void loadDashboardData();
@@ -515,66 +655,127 @@ export default function StudentDashboard() {
     [issues],
   );
 
+  const upcomingEvents = useMemo(() => {
+    const now = new Date();
+
+    return events
+      .filter((event) => {
+        if (event.status !== "Published") return false;
+
+        const start = getEventStart(event);
+        return Boolean(start && start.getTime() >= now.getTime());
+      })
+      .sort((a, b) => {
+        const first = getEventStart(a)?.getTime() ?? 0;
+        const second = getEventStart(b)?.getTime() ?? 0;
+
+        return first - second;
+      })
+      .slice(0, 3);
+  }, [events]);
+
+  const completedCourses = useMemo(
+    () =>
+      certificationProgress.filter(
+        (item) => item.status === "Completed",
+      ).length,
+    [certificationProgress],
+  );
+
+  const coursesInProgress = useMemo(
+    () =>
+      certificationProgress.filter(
+        (item) => item.status === "In progress",
+      ).length,
+    [certificationProgress],
+  );
+
+  const verifiedCertificates = useMemo(
+    () =>
+      certificateSubmissions.filter(
+        (item) => item.status === "Verified",
+      ).length,
+    [certificateSubmissions],
+  );
+
   const currentUserEntry = leaderboard.find(
     (entry) => entry.is_current_user === true,
   );
 
   const ctfRank = currentUserEntry?.rank ?? null;
 
-  const visibleLeaders = leaderboard.slice(0, 4);
+  const visibleLeaders = useMemo(() => {
+    const leaders = leaderboard.slice(0, 4);
 
-  if (
-    currentUserEntry &&
-    !visibleLeaders.some(
-      (entry) => entry.rank === currentUserEntry.rank,
-    )
-  ) {
-    visibleLeaders.push(currentUserEntry);
-  }
+    if (
+      currentUserEntry &&
+      !leaders.some(
+        (entry) => entry.rank === currentUserEntry.rank,
+      )
+    ) {
+      leaders.push(currentUserEntry);
+    }
+
+    return leaders;
+  }, [leaderboard, currentUserEntry]);
+
+  const recentProgress = useMemo(
+    () => certificationProgress.slice(0, 3),
+    [certificationProgress],
+  );
+
+  const progressPercentage =
+    certificationProgress.length > 0
+      ? Math.round(
+          (completedCourses / certificationProgress.length) * 100,
+        )
+      : 0;
 
   // ---------------------------------------------------
   // DASHBOARD STATISTICS
   // ---------------------------------------------------
 
-  const dashboardStats = [
+  const dashboardStats: StatCardProps[] = [
     {
       label: "Open issues",
-      value: issuesLoading
+      value: loading
         ? "—"
         : issuesError
           ? "Unavailable"
           : String(openIssues),
-      detail: issuesLoading
+      detail: loading
         ? "Loading your reports"
         : issuesError
           ? "Issue data unavailable"
           : `${issues.length} total submitted reports`,
       icon: MessageSquare,
-      iconStyle: "bg-blue-50 text-blue-600",
+      iconStyle: "bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300",
+      to: "/student/issues",
     },
     {
       label: "Opportunities",
-      value: opportunitiesLoading
+      value: loading
         ? "—"
         : opportunitiesError
           ? "Unavailable"
           : opportunities.length.toLocaleString("en-IN"),
-      detail: opportunitiesLoading
+      detail: loading
         ? "Loading published listings"
         : opportunitiesError
           ? "Career data unavailable"
           : `${newOpportunitiesThisMonth} added this month`,
       icon: BriefcaseBusiness,
-      iconStyle: "bg-purple-50 text-purple-600",
+      iconStyle: "bg-purple-50 text-purple-600 dark:bg-purple-950/40 dark:text-purple-300",
+      to: "/student/career",
     },
     {
       label: "CTF points",
-      value: progressLoading
+      value: loading
         ? "—"
         : progressError
           ? "Unavailable"
           : ctfPoints.toLocaleString("en-IN"),
-      detail: progressLoading
+      detail: loading
         ? "Loading official score"
         : progressError
           ? "Score unavailable"
@@ -582,40 +783,43 @@ export default function StudentDashboard() {
             ? `Rank #${ctfRank}`
             : "Not ranked yet",
       icon: Trophy,
-      iconStyle: "bg-amber-50 text-amber-600",
+      iconStyle: "bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300",
+      to: "/student/cybersecurity",
     },
     {
       label: "Learning progress",
-      value: "—",
-      detail: "Supabase progress integration pending",
+      value: loading
+        ? "—"
+        : certificationError
+          ? "Unavailable"
+          : `${completedCourses}/${certificationProgress.length}`,
+      detail: loading
+        ? "Loading your courses"
+        : certificationError
+          ? "Learning data unavailable"
+          : `${verifiedCertificates} verified certificates`,
       icon: BookOpen,
-      iconStyle: "bg-emerald-50 text-emerald-600",
+      iconStyle: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300",
+      to: "/student/certifications",
     },
   ];
 
-  // ---------------------------------------------------
+  // =====================================================
   // RENDER
-  // ---------------------------------------------------
+  // =====================================================
 
   return (
     <div className="space-y-6">
 
-      {/* =================================================
-          WELCOME SECTION
-      ================================================= */}
+      {/* WELCOME SECTION */}
 
       <section className="relative overflow-hidden rounded-2xl bg-[#173A6B] px-6 py-7 text-white shadow-sm sm:px-8">
-
         <div className="pointer-events-none absolute -right-10 -top-24 h-72 w-72 rounded-full border-[35px] border-white/[0.06]" />
-
         <div className="pointer-events-none absolute -bottom-32 right-44 h-64 w-64 rounded-full bg-blue-400/10 blur-3xl" />
 
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-
           <div className="max-w-xl space-y-3">
-
             <div className="flex flex-wrap items-center gap-2">
-
               <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold tracking-[1.5px] text-blue-100">
                 STUDENT WORKSPACE
               </span>
@@ -623,11 +827,9 @@ export default function StudentDashboard() {
               <span className="text-xs text-blue-200">
                 {getFormattedDate()}
               </span>
-
             </div>
 
             <div>
-
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 {getGreeting()}, {firstName}
                 <span className="ml-2">👋</span>
@@ -637,11 +839,9 @@ export default function StudentDashboard() {
                 Your campus, learning and opportunities — all in one place.
                 Let's make today productive.
               </p>
-
             </div>
 
             <div className="flex flex-wrap gap-2 pt-1">
-
               {academicDetails ? (
                 <span className="rounded-lg bg-white/10 px-3 py-1.5 text-xs text-blue-50">
                   {academicDetails}
@@ -665,138 +865,133 @@ export default function StudentDashboard() {
 
                 {getVerificationStatusLabel(verificationStatus)}
               </span>
-
             </div>
-
           </div>
 
           <div className="hidden h-28 w-28 shrink-0 items-center justify-center rounded-3xl border border-white/10 bg-white/[0.07] sm:flex">
-
             <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-blue-400/20">
-              <BookOpen size={38} strokeWidth={1.3} />
+              <GraduationCap size={38} strokeWidth={1.3} />
             </div>
-
           </div>
-
         </div>
       </section>
 
-      {/* =================================================
-          LIVE STATISTICS
-      ================================================= */}
+      {/* LIVE STATISTICS */}
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-
         {dashboardStats.map((stat) => (
-          <StatCard
-            key={stat.label}
-            label={stat.label}
-            value={stat.value}
-            detail={stat.detail}
-            icon={stat.icon}
-            iconStyle={stat.iconStyle}
-          />
+          <StatCard key={stat.label} {...stat} />
         ))}
-
       </section>
 
-      {/* =================================================
-          CAMPUS EVENTS + CTF LEADERBOARD
-      ================================================= */}
+      {/* EVENTS + HACKQUEST */}
 
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-[1.15fr_0.85fr]">
 
-        {/* CAMPUS EVENTS */}
+        {/* UPCOMING EVENTS */}
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5">
-
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <SectionHeading
             title="Upcoming on campus"
             action="View calendar"
+            to="/student/calendar"
           />
 
-          <div className="mt-5 flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-5 py-8 text-center">
+          <div className="mt-4">
+            {loading ? (
+              <LoadingText>
+                Loading campus events...
+              </LoadingText>
+            ) : eventsError ? (
+              <ErrorNotice message={eventsError} />
+            ) : upcomingEvents.length === 0 ? (
+              <EmptyState
+                icon={CalendarDays}
+                title="No upcoming events"
+                description="Published campus events will appear here when they are scheduled."
+              />
+            ) : (
+              <div className="space-y-3">
+                {upcomingEvents.map((event) => (
+                  <div
+                    key={event.id}
+                    className="flex items-start gap-3 rounded-xl border border-slate-100 p-3 transition hover:border-blue-100 hover:bg-blue-50/30 dark:border-slate-800 dark:hover:border-blue-900 dark:hover:bg-blue-950/10"
+                  >
+                    <div className="flex min-w-[58px] flex-col items-center justify-center rounded-lg bg-blue-50 px-2 py-3 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                      <CalendarDays size={17} />
+                      <span className="mt-1 text-[10px] font-bold">
+                        {formatEventDate(event.date).split(",")[0]}
+                      </span>
+                      <span className="text-[10px]">
+                        {formatEventDate(event.date).split(",")[1] ?? ""}
+                      </span>
+                    </div>
 
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-              <CalendarDays size={23} />
-            </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
+                        {event.title}
+                      </h3>
 
-            <h3 className="mt-3 text-sm font-semibold text-slate-800">
-              Calendar connection pending
-            </h3>
+                      <p className="mt-1 text-[11px] text-slate-400">
+                        {event.category} · {event.location}
+                      </p>
 
-            <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-400">
-              Events will appear here once the Admin Calendar is connected
-              to the student dashboard.
-            </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center gap-1">
+                          <Clock3 size={11} />
+                          {formatEventTime(event)}
+                        </span>
 
-            <Link
-              to="/student/calendar"
-              className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-            >
-              Open calendar
-              <ArrowUpRight size={14} />
-            </Link>
+                        <span>{event.organizer}</span>
+                      </div>
+                    </div>
 
+                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      Published
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
         {/* HACKQUEST LEADERBOARD */}
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5">
-
-          <SectionHeading title="CTF leaderboard" />
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <SectionHeading
+            title="CTF leaderboard"
+            action="Open Academy"
+            to="/student/cybersecurity"
+          />
 
           <div className="mt-1 flex items-center justify-between">
-
             <p className="text-[11px] text-slate-400">
               Official HackQuest scoreboard
             </p>
 
-            {!leaderboardLoading && !leaderboardError && (
-              <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700">
+            {!loading && !leaderboardError && (
+              <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 CONNECTED
               </span>
             )}
-
-            {leaderboardError && (
-              <span className="rounded-full bg-red-50 px-2 py-1 text-[9px] font-semibold text-red-600">
-                CONNECTION ERROR
-              </span>
-            )}
-
           </div>
 
           <div className="mt-4 space-y-3">
-
-            {leaderboardLoading ? (
-
-              <p className="py-6 text-center text-xs text-slate-400">
+            {loading ? (
+              <LoadingText>
                 Loading official HackQuest rankings...
-              </p>
-
+              </LoadingText>
             ) : leaderboardError ? (
-
-              <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">
-                <div className="flex items-center gap-2 font-semibold">
-                  <AlertCircle size={14} />
-                  Could not load rankings
-                </div>
-
-                <p className="mt-1 break-words">
-                  {leaderboardError}
-                </p>
-              </div>
-
+              <ErrorNotice message={leaderboardError} />
             ) : visibleLeaders.length === 0 ? (
-
-              <p className="py-6 text-center text-xs text-slate-400">
-                No HackQuest scores yet. Complete a level to appear here.
-              </p>
-
+              <EmptyState
+                icon={Trophy}
+                title="No HackQuest scores yet"
+                description="Complete a level to appear on the scoreboard."
+              />
             ) : (
-
               visibleLeaders.map((leader) => {
                 const isYou = leader.is_current_user === true;
 
@@ -804,10 +999,11 @@ export default function StudentDashboard() {
                   <div
                     key={`${leader.rank}-${leader.student_name}`}
                     className={`flex items-center gap-3 rounded-lg p-2 ${
-                      isYou ? "bg-blue-50 ring-1 ring-blue-100" : ""
+                      isYou
+                        ? "bg-blue-50 ring-1 ring-blue-100 dark:bg-blue-950/30 dark:ring-blue-900"
+                        : ""
                     }`}
                   >
-
                     <span className="w-5 text-center text-xs font-bold text-slate-400">
                       {String(leader.rank).padStart(2, "0")}
                     </span>
@@ -828,39 +1024,55 @@ export default function StudentDashboard() {
                       )}
                     </div>
 
-                    <span className="flex-1 text-xs font-semibold text-slate-700">
-
+                    <span className="flex-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
                       {leader.student_name || "CampusFlow student"}
 
                       {isYou && (
-                        <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 py-0.5 text-[9px] font-extrabold text-blue-700">
+                        <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 py-0.5 text-[9px] font-extrabold text-blue-700 dark:bg-blue-900 dark:text-blue-200">
                           (YOU)
                         </span>
                       )}
-
                     </span>
 
-                    <span className="text-xs font-bold tabular-nums text-slate-800">
+                    <span className="text-xs font-bold tabular-nums text-slate-800 dark:text-slate-100">
                       {Number(leader.points || 0).toLocaleString("en-IN")}
 
                       <span className="ml-1 text-[9px] font-normal text-slate-400">
                         pts
                       </span>
                     </span>
-
                   </div>
                 );
               })
-
             )}
-
           </div>
 
-          {!progressLoading && !progressError && (
-            <p className="mt-3 text-[10px] text-slate-400">
-              Your progress: {hackQuestProgress}/5 levels ·{" "}
-              {ctfPoints.toLocaleString("en-IN")} points
-            </p>
+          {!loading && !progressError && (
+            <div className="mt-4 rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-600 dark:text-slate-300">
+                  Your HackQuest progress
+                </span>
+
+                <span className="font-bold text-slate-800 dark:text-white">
+                  {hackQuestProgress}/5 levels
+                </span>
+              </div>
+
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div
+                  className="h-full rounded-full bg-blue-600 transition-all"
+                  style={{
+                    width: `${(hackQuestProgress / 5) * 100}%`,
+                  }}
+                />
+              </div>
+
+              <p className="mt-2 text-[10px] text-slate-400">
+                {ctfPoints.toLocaleString("en-IN")} official points
+                {ctfRank ? ` · Rank #${ctfRank}` : ""}
+              </p>
+            </div>
           )}
 
           {progressError && (
@@ -868,94 +1080,54 @@ export default function StudentDashboard() {
               Your personal HackQuest progress is unavailable.
             </p>
           )}
-
-          <Link
-            to="/student/cybersecurity"
-            className="mt-4 flex items-center justify-center gap-1 rounded-lg border border-slate-200 py-2.5 text-xs font-semibold text-slate-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
-          >
-            View full scoreboard
-            <ArrowUpRight size={14} />
-          </Link>
-
         </div>
       </section>
 
-      {/* =================================================
-          RECENT ISSUES + SI AGENT
-      ================================================= */}
+      {/* ISSUES + CERTIFICATION PROGRESS */}
 
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
 
-        {/* RECENT ISSUE ACTIVITY */}
+        {/* RECENT ISSUES */}
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-5">
-
-          <SectionHeading title="Recent issue activity" />
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <SectionHeading
+            title="Recent issue activity"
+            action="View all"
+            to="/student/issues"
+          />
 
           <div className="mt-4">
-
-            {issuesLoading ? (
-
-              <div className="py-12 text-center text-xs text-slate-400">
+            {loading ? (
+              <LoadingText>
                 Loading your issue activity...
-              </div>
-
+              </LoadingText>
             ) : issuesError ? (
-
-              <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-xs text-red-700">
-                <div className="flex items-center gap-2 font-semibold">
-                  <AlertCircle size={15} />
-                  Unable to load issue activity
-                </div>
-
-                <p className="mt-2 break-words">
-                  {issuesError}
-                </p>
-              </div>
-
+              <ErrorNotice message={issuesError} />
             ) : recentIssues.length === 0 ? (
-
-              <div className="flex min-h-44 flex-col items-center justify-center text-center">
-
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 text-slate-400">
-                  <MessageSquare size={20} />
-                </div>
-
-                <h3 className="mt-3 text-sm font-semibold text-slate-700">
-                  No issue reports yet
-                </h3>
-
-                <p className="mt-1 text-xs text-slate-400">
-                  Your submitted complaints and suggestions will appear here.
-                </p>
-
-              </div>
-
+              <EmptyState
+                icon={MessageSquare}
+                title="No issue reports yet"
+                description="Your submitted complaints and suggestions will appear here."
+              />
             ) : (
-
               <div className="space-y-4">
-
                 {recentIssues.map((issue, index) => (
-
                   <div key={issue.id}>
-
                     <div className="flex items-start gap-3">
-
                       <div
                         className={`rounded-lg p-2 ${
                           issue.status === "resolved"
-                            ? "bg-emerald-50 text-emerald-600"
+                            ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
                             : issue.status === "rejected"
-                              ? "bg-red-50 text-red-600"
-                              : "bg-blue-50 text-blue-600"
+                              ? "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-300"
+                              : "bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300"
                         }`}
                       >
                         <Activity size={18} />
                       </div>
 
                       <div className="min-w-0 flex-1">
-
-                        <h3 className="break-words text-sm font-semibold text-slate-800">
+                        <h3 className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
                           {issue.title}
                         </h3>
 
@@ -963,7 +1135,6 @@ export default function StudentDashboard() {
                           {issue.category || "General"} · Submitted{" "}
                           {formatDate(issue.createdAt)}
                         </p>
-
                       </div>
 
                       <span
@@ -973,56 +1144,243 @@ export default function StudentDashboard() {
                       >
                         {getIssueStatusLabel(issue.status)}
                       </span>
-
                     </div>
 
                     {index !== recentIssues.length - 1 && (
-                      <div className="mt-4 border-t border-slate-100" />
+                      <div className="mt-4 border-t border-slate-100 dark:border-slate-800" />
                     )}
-
                   </div>
-
                 ))}
+              </div>
+            )}
+          </div>
+        </div>
 
+        {/* CERTIFICATION PROGRESS */}
+
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <SectionHeading
+            title="Learning & certifications"
+            action="Open Certification Hub"
+            to="/student/certifications"
+          />
+
+          {loading ? (
+            <LoadingText>
+              Loading your certification progress...
+            </LoadingText>
+          ) : certificationError ? (
+            <div className="mt-4">
+              <ErrorNotice message={certificationError} />
+            </div>
+          ) : (
+            <>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                <div className="rounded-xl bg-blue-50 p-3 dark:bg-blue-950/30">
+                  <p className="text-xl font-bold text-blue-700 dark:text-blue-300">
+                    {certificationProgress.length}
+                  </p>
+                  <p className="mt-1 text-[10px] text-blue-600 dark:text-blue-400">
+                    Courses tracked
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/30">
+                  <p className="text-xl font-bold text-emerald-700 dark:text-emerald-300">
+                    {completedCourses}
+                  </p>
+                  <p className="mt-1 text-[10px] text-emerald-600 dark:text-emerald-400">
+                    Completed
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-purple-50 p-3 dark:bg-purple-950/30">
+                  <p className="text-xl font-bold text-purple-700 dark:text-purple-300">
+                    {verifiedCertificates}
+                  </p>
+                  <p className="mt-1 text-[10px] text-purple-600 dark:text-purple-400">
+                    Verified
+                  </p>
+                </div>
               </div>
 
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-600 dark:text-slate-300">
+                    Course completion
+                  </span>
+
+                  <span className="font-bold text-slate-800 dark:text-white">
+                    {progressPercentage}%
+                  </span>
+                </div>
+
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    style={{
+                      width: `${progressPercentage}%`,
+                    }}
+                  />
+                </div>
+
+                <p className="mt-2 text-[10px] text-slate-400">
+                  {coursesInProgress} currently in progress ·{" "}
+                  {completedCourses} completed
+                </p>
+              </div>
+
+              {recentProgress.length > 0 && (
+                <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Recently updated learning
+                  </p>
+
+                  {recentProgress.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          {item.course_title}
+                        </p>
+                        <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                          {item.provider}
+                        </p>
+                      </div>
+
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold ${
+                          item.status === "Completed"
+                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                            : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {submissionError && (
+                <p className="mt-3 text-[10px] text-amber-600 dark:text-amber-400">
+                  Certificate review information is currently unavailable.
+                </p>
+              )}
+
+              {!submissionError && certificateSubmissions.length > 0 && (
+                <p className="mt-3 text-[10px] text-slate-400">
+                  {certificateSubmissions.filter(
+                    (item) => item.status === "Pending",
+                  ).length}{" "}
+                  certificate submissions awaiting review.
+                </p>
+              )}
+
+              {certificationProgress.length === 0 && (
+                <Link
+                  to="/student/certifications"
+                  className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400"
+                >
+                  Explore learning resources
+                  <ArrowUpRight size={13} />
+                </Link>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* CAREER OPPORTUNITIES + SI AGENT */}
+
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+
+        {/* CAREER OPPORTUNITIES */}
+
+        <div className="rounded-xl border border-slate-200/80 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <SectionHeading
+            title="Career opportunities"
+            action="Explore Career Hub"
+            to="/student/career"
+          />
+
+          <div className="mt-4">
+            {loading ? (
+              <LoadingText>
+                Loading career opportunities...
+              </LoadingText>
+            ) : opportunitiesError ? (
+              <ErrorNotice message={opportunitiesError} />
+            ) : opportunities.length === 0 ? (
+              <EmptyState
+                icon={BriefcaseBusiness}
+                title="No published opportunities"
+                description="New internships, placements and scholarships will appear here when published."
+              />
+            ) : (
+              <div className="space-y-3">
+                {opportunities.slice(0, 3).map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-slate-100 p-3 dark:border-slate-800"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
+                          {item.title}
+                        </h3>
+
+                        <p className="mt-1 text-[11px] text-slate-400">
+                          {item.organization}
+                        </p>
+                      </div>
+
+                      <span className="shrink-0 rounded-full bg-purple-50 px-2 py-1 text-[9px] font-semibold text-purple-700 dark:bg-purple-950/40 dark:text-purple-300">
+                        {item.category}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap gap-3 text-[10px] text-slate-500 dark:text-slate-400">
+                      <span>{item.workMode}</span>
+                      {item.deadline && (
+                        <span>Deadline: {formatDate(item.deadline)}</span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
-
           </div>
-
         </div>
 
         {/* SI AGENT */}
 
-        <div className="relative overflow-hidden rounded-xl bg-[#EAF2FF] p-5">
-
-          <div className="absolute -right-8 -top-12 h-40 w-40 rounded-full bg-blue-200/40 blur-2xl" />
+        <div className="relative overflow-hidden rounded-xl bg-[#EAF2FF] p-5 dark:bg-blue-950/30">
+          <div className="absolute -right-8 -top-12 h-40 w-40 rounded-full bg-blue-200/40 blur-2xl dark:bg-blue-700/20" />
 
           <div className="relative z-10 flex items-center gap-3">
-
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20">
               <Bot size={23} />
             </div>
 
             <div>
-
               <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-bold text-slate-900">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                   SI Agent
                 </h3>
 
-                <Sparkles size={13} className="text-blue-600" />
+                <Sparkles size={13} className="text-blue-600 dark:text-blue-400" />
               </div>
 
-              <p className="text-[10px] text-slate-500">
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">
                 Your Super Intelligence assistant
               </p>
-
             </div>
-
           </div>
 
-          <p className="relative z-10 mt-4 max-w-sm text-sm leading-relaxed text-slate-600">
+          <p className="relative z-10 mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             Need help with assignments, concepts or college questions?
             Your AI learning companion is just one click away.
           </p>
@@ -1036,17 +1394,61 @@ export default function StudentDashboard() {
             Open SI Agent
             <ExternalLink size={14} />
           </a>
-
         </div>
-
       </section>
 
-      {/* =================================================
-          FOOTER
-      ================================================= */}
+      {/* QUICK LINKS */}
+
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          {
+            title: "Campus Calendar",
+            description: "Events and activities",
+            icon: CalendarDays,
+            to: "/student/calendar",
+          },
+          {
+            title: "Issues & Feedback",
+            description: "Track your reports",
+            icon: MessageSquare,
+            to: "/student/issues",
+          },
+          {
+            title: "Certification Hub",
+            description: "Courses and certificates",
+            icon: GraduationCap,
+            to: "/student/certifications",
+          },
+          {
+            title: "Cybersecurity Academy",
+            description: "HackQuest and learning",
+            icon: ShieldCheck,
+            to: "/student/cybersecurity",
+          },
+        ].map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <Link
+              key={item.title}
+              to={item.to}
+              className="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-blue-200 hover:bg-blue-50/30 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-900 dark:hover:bg-blue-950/20"
+            >
+              <Icon size={19} className="text-blue-600 dark:text-blue-400" />
+              <p className="mt-3 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                {item.title}
+              </p>
+              <p className="mt-1 text-[10px] text-slate-400">
+                {item.description}
+              </p>
+            </Link>
+          );
+        })}
+      </section>
+
+      {/* FOOTER */}
 
       <footer className="flex flex-wrap items-center justify-between gap-2 pb-2 pt-1 text-[10px] text-slate-400">
-
         <span>
           © {new Date().getFullYear()} CampusFlow · Student Workspace
         </span>
@@ -1055,9 +1457,7 @@ export default function StudentDashboard() {
           <ShieldCheck size={12} />
           Your campus, connected.
         </span>
-
       </footer>
-
     </div>
   );
 }

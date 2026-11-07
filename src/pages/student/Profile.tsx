@@ -1,32 +1,24 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-
 import {
-  UserRound,
-  Mail,
-  Phone,
-  GraduationCap,
-  CalendarDays,
-  ShieldCheck,
+  AlertCircle,
+  ArrowLeft,
+  BadgeCheck,
   Camera,
-  CreditCard,
-  Pencil,
-  Save,
-  X,
   CheckCircle2,
   Clock3,
-  AlertCircle,
+  CreditCard,
   LoaderCircle,
-  ArrowLeft,
   LockKeyhole,
+  Pencil,
+  Save,
+  ShieldCheck,
+  UserRound,
+  X,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
 import { supabase } from "../../lib/supabase";
-
-// =====================================================
-// TYPES
-// =====================================================
 
 interface ProfileForm {
   firstName: string;
@@ -45,10 +37,6 @@ const initialForm: ProfileForm = {
   course: "",
   customCourse: "",
 };
-
-// =====================================================
-// HELPERS
-// =====================================================
 
 function formatDate(value?: string | null) {
   if (!value) return "Not available";
@@ -87,75 +75,75 @@ function formatStatus(value?: string | null) {
     .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-// =====================================================
-// REUSABLE INFO FIELD
-// =====================================================
-
-function InfoField({
+function InfoRow({
   label,
   value,
-  icon: Icon,
 }: {
   label: string;
   value?: string | null;
-  icon: React.ElementType;
 }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-[#292421] dark:bg-[#171412]">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500 shadow-sm dark:bg-[#24201C] dark:text-slate-300">
-        <Icon size={17} />
+    <div className="grid grid-cols-[minmax(105px,0.8fr)_minmax(0,1.2fr)] items-center gap-3 border-b border-slate-100 py-4 last:border-0 dark:border-[#292D35] sm:grid-cols-[145px_minmax(0,1fr)] sm:gap-5">
+      <p className="text-xs font-medium text-slate-400 sm:text-sm">
+        {label}
+      </p>
+
+      <p className="min-w-0 break-words text-sm font-semibold text-slate-700 dark:text-slate-200">
+        {value || "Not provided"}
+      </p>
+    </div>
+  );
+}
+
+function SectionHeading({
+  title,
+  subtitle,
+  icon: Icon,
+}: {
+  title: string;
+  subtitle: string;
+  icon: typeof UserRound;
+}) {
+  return (
+    <div className="mb-5 flex items-center gap-3">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#D96A2B] dark:bg-[#302116] dark:text-orange-300">
+        <Icon size={19} />
       </div>
 
-      <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-          {label}
-        </p>
+      <div>
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+          {title}
+        </h3>
 
-        <p className="mt-1 break-words text-sm font-semibold text-slate-800 dark:text-slate-200">
-          {value || "Not provided"}
+        <p className="mt-0.5 text-[10px] text-slate-400">
+          {subtitle}
         </p>
       </div>
     </div>
   );
 }
 
-// =====================================================
-// STATUS CARD
-// =====================================================
-
-function StatusCard({
+function DocumentRow({
   title,
   description,
-  status,
+  uploaded,
   icon: Icon,
 }: {
   title: string;
   description: string;
-  status: "complete" | "pending" | "missing";
-  icon: React.ElementType;
+  uploaded: boolean;
+  icon: typeof Camera;
 }) {
-  const appearance = {
-    complete: {
-      icon: "bg-emerald-50 text-emerald-600 dark:bg-[#172B22] dark:text-emerald-300",
-      badge: "bg-emerald-50 text-emerald-700 dark:bg-[#172B22] dark:text-emerald-300",
-      label: "Uploaded",
-    },
-    pending: {
-      icon: "bg-amber-50 text-amber-600 dark:bg-[#302716] dark:text-amber-300",
-      badge: "bg-amber-50 text-amber-700 dark:bg-[#302716] dark:text-amber-300",
-      label: "Pending",
-    },
-    missing: {
-      icon: "bg-slate-100 text-slate-500 dark:bg-[#27272A] dark:text-slate-300",
-      badge: "bg-slate-100 text-slate-600 dark:bg-[#27272A] dark:text-slate-300",
-      label: "Not uploaded",
-    },
-  }[status];
-
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-[#292421]">
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${appearance.icon}`}>
-        <Icon size={19} />
+    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-[#292D35] dark:bg-[#191C22]">
+      <div
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+          uploaded
+            ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300"
+            : "bg-slate-100 text-slate-500 dark:bg-[#292D35] dark:text-slate-400"
+        }`}
+      >
+        <Icon size={18} />
       </div>
 
       <div className="min-w-0 flex-1">
@@ -168,16 +156,18 @@ function StatusCard({
         </p>
       </div>
 
-      <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold ${appearance.badge}`}>
-        {appearance.label}
+      <span
+        className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-bold ${
+          uploaded
+            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+            : "bg-slate-100 text-slate-500 dark:bg-[#292D35] dark:text-slate-400"
+        }`}
+      >
+        {uploaded ? "Uploaded" : "Missing"}
       </span>
     </div>
   );
 }
-
-// =====================================================
-// PROFILE PAGE
-// =====================================================
 
 export default function Profile() {
   const { user, profile, refreshProfile } = useAuth();
@@ -189,15 +179,11 @@ export default function Profile() {
   const [success, setSuccess] = useState("");
 
   const [photoUrl, setPhotoUrl] = useState("");
-
   const [form, setForm] = useState<ProfileForm>(initialForm);
 
   const isStudent = profile?.role === "student";
 
-  // ===================================================
-  // INITIALIZE FORM FROM SUPABASE PROFILE
-  // ===================================================
-
+  // Initialize the editable profile fields.
   useEffect(() => {
     if (!profile) return;
 
@@ -211,10 +197,7 @@ export default function Profile() {
     });
   }, [profile?.id, profile?.updated_at]);
 
-  // ===================================================
-  // LOAD PRIVATE PROFILE PHOTOGRAPH
-  // ===================================================
-
+  // Load the private profile photograph.
   useEffect(() => {
     let active = true;
 
@@ -226,16 +209,16 @@ export default function Profile() {
         return;
       }
 
-      const { data, error } = await supabase.storage
+      const { data, error: photoError } = await supabase.storage
         .from("student-documents")
         .createSignedUrl(path, 60 * 60);
 
       if (!active) return;
 
-      if (error) {
+      if (photoError) {
         console.error(
           "Unable to load profile photograph:",
-          error,
+          photoError
         );
 
         setPhotoUrl("");
@@ -252,13 +235,9 @@ export default function Profile() {
     };
   }, [profile?.profile_photo_path]);
 
-  // ===================================================
-  // FORM HELPERS
-  // ===================================================
-
   function updateField<K extends keyof ProfileForm>(
     field: K,
-    value: ProfileForm[K],
+    value: ProfileForm[K]
   ) {
     setForm((previous) => ({
       ...previous,
@@ -286,10 +265,7 @@ export default function Profile() {
     setSuccess("");
   }
 
-  // ===================================================
-  // SAVE PROFILE TO SUPABASE
-  // ===================================================
-
+  // Save changes to Supabase.
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -307,13 +283,17 @@ export default function Profile() {
       return;
     }
 
+    const validName =
+      /^[\p{L}\p{M}]+(?:[ '-’][\p{L}\p{M}]+)*$/u;
+
     if (
-      !/^[\p{L}\p{M}]+(?:[ '-’][\p{L}\p{M}]+)*$/u.test(firstName) ||
-      !/^[\p{L}\p{M}]+(?:[ '-’][\p{L}\p{M}]+)*$/u.test(lastName) ||
-      (middleName &&
-        !/^[\p{L}\p{M}]+(?:[ '-’][\p{L}\p{M}]+)*$/u.test(middleName))
+      !validName.test(firstName) ||
+      !validName.test(lastName) ||
+      (middleName && !validName.test(middleName))
     ) {
-      setError("Please enter valid names using letters, spaces, hyphens or apostrophes.");
+      setError(
+        "Please enter valid names using letters, spaces, hyphens or apostrophes."
+      );
       return;
     }
 
@@ -323,7 +303,7 @@ export default function Profile() {
     }
 
     if (isStudent && !form.course.trim()) {
-      setError("Please enter your course.");
+      setError("Please select your course.");
       return;
     }
 
@@ -367,7 +347,7 @@ export default function Profile() {
 
       if (updateError || !data) {
         throw new Error(
-          updateError?.message || "Your profile could not be updated.",
+          updateError?.message || "Your profile could not be updated."
         );
       }
 
@@ -381,22 +361,22 @@ export default function Profile() {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to update your profile. Please try again.",
+          : "Unable to update your profile. Please try again."
       );
     } finally {
       setSaving(false);
     }
   }
 
-  // ===================================================
-  // LOADING / MISSING PROFILE
-  // ===================================================
-
+  // Handle an unavailable profile.
   if (!user || !profile) {
     return (
-      <div className="flex min-h-[55vh] items-center justify-center">
+      <div className="flex min-h-[55vh] items-center justify-center px-4">
         <div className="text-center">
-          <UserRound size={32} className="mx-auto text-slate-400" />
+          <UserRound
+            size={34}
+            className="mx-auto text-slate-400"
+          />
 
           <h2 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">
             Profile unavailable
@@ -410,10 +390,7 @@ export default function Profile() {
     );
   }
 
-  // ===================================================
-  // DERIVED PROFILE VALUES
-  // ===================================================
-
+  // Profile values.
   const fullName = [
     profile.first_name,
     profile.middle_name,
@@ -423,12 +400,9 @@ export default function Profile() {
     .join(" ");
 
   const displayName = fullName || "CampusFlow User";
-
   const initials = getInitials(displayName);
 
-  const verificationStatus =
-    profile.verification_status || "pending";
-
+  const verificationStatus = profile.verification_status || "pending";
   const verificationLabel = formatStatus(verificationStatus);
 
   const isVerified = [
@@ -458,479 +432,487 @@ export default function Profile() {
     profile.course ||
     "Not provided";
 
+  const dashboardPath = isStudent
+    ? "/student/dashboard"
+    : "/admin/overview";
+
   return (
-    <div className="mx-auto w-full max-w-[1100px] space-y-6">
+    <div className="mx-auto w-full max-w-[1180px] px-3 pb-5 sm:px-5 xl:px-8">
 
-      {/* PAGE HEADER */}
+      {/* PAGE INTRO */}
+      <div className="mb-7 text-center">
+        <p className="text-[10px] font-bold uppercase tracking-[2px] text-[#F36B21]">
+          CAMPUSFLOW ACCOUNT
+        </p>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <Link
-              to={isStudent ? "/student/dashboard" : "/admin/overview"}
-              className="transition hover:text-slate-700 dark:hover:text-white"
-            >
-              Dashboard
-            </Link>
+        <p className="mt-2 text-sm text-slate-500">
+          Manage your personal and academic information.
+        </p>
+      </div>
 
-            <span>/</span>
-
-            <span>My Profile</span>
+      {/* ERROR AND SUCCESS MESSAGES */}
+      <div className="mx-auto mb-4 w-full max-w-[1180px] space-y-3">
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
+          >
+            <AlertCircle size={16} className="mt-0.5 shrink-0" />
+            <span>{error}</span>
           </div>
+        )}
 
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            My Profile
-          </h1>
-
-          <p className="mt-1 text-sm text-slate-500">
-            View and manage your CampusFlow account information.
-          </p>
-        </div>
-
-        {!editing ? (
-          <button
-            type="button"
-            onClick={() => {
-              setEditing(true);
-              setError("");
-              setSuccess("");
-            }}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#F36B21] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#DD5711]"
+        {success && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300"
           >
-            <Pencil size={15} />
-            Edit profile
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={cancelEditing}
-            disabled={saving}
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-[#38302A] dark:bg-[#191613] dark:text-slate-300"
-          >
-            <X size={15} />
-            Cancel editing
-          </button>
+            <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+            <span>{success}</span>
+          </div>
         )}
       </div>
 
-      {/* PROFILE HERO */}
+      {/* MAIN PROFILE CARD */}
+      <section className="mx-auto w-full max-w-[1180px] overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_12px_45px_rgba(15,23,42,0.05)] dark:border-[#292D35] dark:bg-[#141619] dark:shadow-none">
 
-      <section className="relative overflow-hidden rounded-3xl border border-[#F1DCCE] bg-gradient-to-br from-[#FFF0E5] via-[#FFF9F5] to-[#FFE7D7] p-6 dark:border-[#493020] dark:from-[#21160F] dark:via-[#191411] dark:to-[#2B1B11] sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border-[35px] border-orange-500/[0.06]" />
+        {/* PREMIUM COVER */}
+        <div className="relative h-32 overflow-hidden sm:h-40 lg:h-44">
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(115deg, #101827 0%, #172554 48%, #103344 100%)",
+            }}
+          />
 
-        <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-[#F36B21] text-2xl font-extrabold text-white shadow-lg dark:border-[#38302A]">
-            {photoUrl ? (
-              <img
-                src={photoUrl}
-                alt={`${displayName} profile`}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              initials
-            )}
+          {/* Blue glow */}
+          <div className="absolute -left-12 -top-28 h-72 w-72 rounded-full border-[32px] border-blue-400/[0.07]" />
+
+          {/* Teal glow */}
+          <div className="absolute -right-12 -top-32 h-80 w-80 rounded-full border-[38px] border-cyan-300/[0.07]" />
+
+          {/* Orange accent */}
+          <div className="absolute bottom-[-95px] left-[42%] h-56 w-56 rounded-full border-[26px] border-orange-500/[0.10]" />
+
+          {/* Soft light effects */}
+          <div className="absolute inset-0 bg-gradient-to-r from-blue-500/[0.08] via-transparent to-cyan-400/[0.08]" />
+
+          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-blue-300/30 to-transparent" />
+        </div>
+
+        {/* PROFILE HERO */}
+        <div className="relative px-5 pb-7 sm:px-8 lg:px-12">
+
+          {/* AVATAR */}
+          <div className="relative -mt-[52px] flex justify-center sm:-mt-[58px]">
+            <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border-[5px] border-white bg-[#F36B21] text-2xl font-extrabold text-white shadow-lg dark:border-[#141619] sm:h-32 sm:w-32">
+              {photoUrl ? (
+                <img
+                  src={photoUrl}
+                  alt={`${displayName} profile`}
+                  className="h-full w-full object-cover"
+                  onError={() => setPhotoUrl("")}
+                />
+              ) : (
+                initials
+              )}
+            </div>
           </div>
 
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-bold uppercase tracking-[1.6px] text-[#A84916] dark:text-orange-300">
-              CAMPUSFLOW ACCOUNT
-            </p>
+          {/* CENTERED IDENTITY */}
+          <div className="mt-4 text-center">
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <h2 className="max-w-full break-words text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+                {displayName}
+              </h2>
 
-            <h2 className="mt-1 break-words text-2xl font-extrabold tracking-tight text-[#29211D] dark:text-white">
-              {displayName}
-            </h2>
+              {isStudent && isVerified && (
+                <span
+                  title="Verified CampusFlow student"
+                  aria-label="Verified student"
+                  className="inline-flex shrink-0 items-center"
+                >
+                  <BadgeCheck
+                    size={25}
+                    className="fill-[#1D9BF0] text-white"
+                    strokeWidth={2.4}
+                  />
+                </span>
+              )}
+            </div>
 
-            <p className="mt-1 break-all text-sm text-[#80685B] dark:text-zinc-300">
+            <p className="mt-1 break-all text-sm text-slate-400">
               {user.email}
             </p>
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className="rounded-full border border-white/70 bg-white/70 px-3 py-1 text-[10px] font-bold text-[#79513A] dark:border-white/10 dark:bg-white/5 dark:text-zinc-200">
+            {/* PROFILE BADGES */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[10px] font-bold text-slate-600 dark:border-[#383D47] dark:bg-[#20242B] dark:text-slate-300">
                 {roleLabel}
               </span>
 
               {isStudent && profile.academic_year && (
-                <span className="rounded-full border border-white/70 bg-white/70 px-3 py-1 text-[10px] font-bold text-[#79513A] dark:border-white/10 dark:bg-white/5 dark:text-zinc-200">
+                <span className="rounded-full border border-violet-100 bg-violet-50 px-3 py-1.5 text-[10px] font-bold text-violet-700 dark:border-violet-900/40 dark:bg-violet-950/30 dark:text-violet-300">
                   {profile.academic_year}
                 </span>
               )}
+
+              {isStudent && (
+                <span
+                  className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${
+                    isVerified
+                      ? "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
+                      : isRejected
+                        ? "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                        : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+                  }`}
+                >
+                  {verificationLabel}
+                </span>
+              )}
+            </div>
+
+            {/* EDIT PROFILE */}
+            <div className="mt-5 flex justify-center">
+              {!editing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(true);
+                    setError("");
+                    setSuccess("");
+                  }}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#F36B21] px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#DD5711] focus:outline-none focus:ring-4 focus:ring-orange-500/20"
+                >
+                  <Pencil size={14} />
+                  Edit profile
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={cancelEditing}
+                  disabled={saving}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-[#383D47] dark:bg-[#20242B] dark:text-slate-300"
+                >
+                  <X size={14} />
+                  Cancel editing
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:items-end">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold ${
-                isVerified
-                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                  : isRejected
-                    ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
-                    : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-              }`}
-            >
-              {isVerified ? (
-                <CheckCircle2 size={13} />
-              ) : isRejected ? (
-                <AlertCircle size={13} />
-              ) : (
-                <Clock3 size={13} />
-              )}
+          {/* SEPARATOR */}
+          <div className="my-8 border-t border-slate-100 dark:border-[#292D35]" />
 
-              {verificationLabel}
-            </span>
+          {/* EXTENDED DESKTOP INFORMATION */}
+          <form onSubmit={handleSave}>
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
 
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold ${
-                accountActive
-                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                  : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
-              }`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              Account {accountStatus}
-            </span>
-          </div>
+              {/* PERSONAL INFORMATION */}
+              <section className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/50 p-4 sm:p-6 dark:border-[#292D35] dark:bg-[#191C22]">
+                <SectionHeading
+                  title="Personal information"
+                  subtitle="Your basic account details"
+                  icon={UserRound}
+                />
+
+                {editing ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {[
+                      {
+                        key: "firstName" as const,
+                        label: "First name",
+                        required: true,
+                      },
+                      {
+                        key: "middleName" as const,
+                        label: "Middle name",
+                        required: false,
+                      },
+                      {
+                        key: "lastName" as const,
+                        label: "Last name",
+                        required: true,
+                      },
+                    ].map((field) => (
+                      <label key={field.key} className="block">
+                        <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {field.label}
+                          {field.required && (
+                            <span className="text-red-500"> *</span>
+                          )}
+                        </span>
+
+                        <input
+                          value={form[field.key]}
+                          onChange={(event) =>
+                            updateField(field.key, event.target.value)
+                          }
+                          required={field.required}
+                          maxLength={60}
+                          autoComplete="off"
+                          className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[#F36B21] focus:ring-4 focus:ring-orange-500/10 dark:border-[#383D47] dark:bg-[#141619] dark:text-white"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 dark:divide-[#292D35]">
+                    <InfoRow
+                      label="First name"
+                      value={profile.first_name}
+                    />
+
+                    <InfoRow
+                      label="Middle name"
+                      value={profile.middle_name}
+                    />
+
+                    <InfoRow
+                      label="Last name"
+                      value={profile.last_name}
+                    />
+                  </div>
+                )}
+
+                {/* CONTACT INFORMATION */}
+                <div className="mt-5 border-t border-slate-200 pt-5 dark:border-[#292D35]">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[1.4px] text-slate-400">
+                    Contact information
+                  </p>
+
+                  <div className="divide-y divide-slate-100 dark:divide-[#292D35]">
+                    <InfoRow
+                      label="Email address"
+                      value={user.email}
+                    />
+
+                    <InfoRow
+                      label="Phone number"
+                      value={profile.phone}
+                    />
+                  </div>
+
+                  {editing && (
+                    <div className="mt-3 flex items-start gap-2 rounded-xl bg-white p-3 dark:bg-[#141619]">
+                      <LockKeyhole
+                        size={14}
+                        className="mt-0.5 shrink-0 text-slate-400"
+                      />
+
+                      <p className="text-[10px] leading-relaxed text-slate-500">
+                        Email and phone are read-only. Contact changes
+                        must go through a verified update process.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* ACADEMIC AND ACCOUNT INFORMATION */}
+              <section className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/50 p-4 sm:p-6 dark:border-[#292D35] dark:bg-[#191C22]">
+                <SectionHeading
+                  title="Academic information"
+                  subtitle="Your college and account details"
+                  icon={ShieldCheck}
+                />
+
+                {isStudent ? (
+                  editing ? (
+                    <div className="space-y-4">
+                      <label className="block">
+                        <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Academic year
+                        </span>
+
+                        <select
+                          value={form.academicYear}
+                          onChange={(event) =>
+                            updateField("academicYear", event.target.value)
+                          }
+                          required
+                          className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[#F36B21] dark:border-[#383D47] dark:bg-[#141619] dark:text-white"
+                        >
+                          <option value="">Select year</option>
+                          <option value="FY">First Year (FY)</option>
+                          <option value="SY">Second Year (SY)</option>
+                          <option value="TY">Third Year (TY)</option>
+                        </select>
+                      </label>
+
+                      <label className="block">
+                        <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Course / Branch
+                        </span>
+
+                        <select
+                          value={form.course}
+                          onChange={(event) =>
+                            updateField("course", event.target.value)
+                          }
+                          required
+                          className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[#F36B21] dark:border-[#383D47] dark:bg-[#141619] dark:text-white"
+                        >
+                          <option value="">Select course</option>
+                          <option value="BMS">BMS</option>
+                          <option value="BBA">BBA</option>
+                          <option value="BCom">BCom</option>
+                          <option value="BSc CS">
+                            BSc Computer Science
+                          </option>
+                          <option value="BSc IT">
+                            BSc Information Technology
+                          </option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </label>
+
+                      {form.course === "Other" && (
+                        <label className="block">
+                          <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                            Custom course name
+                          </span>
+
+                          <input
+                            value={form.customCourse}
+                            onChange={(event) =>
+                              updateField("customCourse", event.target.value)
+                            }
+                            required
+                            maxLength={100}
+                            placeholder="Enter your course"
+                            className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#F36B21] dark:border-[#383D47] dark:bg-[#141619] dark:text-white"
+                          />
+                        </label>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-[#292D35]">
+                      <InfoRow
+                        label="Academic year"
+                        value={profile.academic_year}
+                      />
+
+                      <InfoRow
+                        label="Course / Branch"
+                        value={courseDisplay}
+                      />
+
+                      <InfoRow
+                        label="Account role"
+                        value={roleLabel}
+                      />
+
+                      <InfoRow
+                        label="Member since"
+                        value={formatDate(profile.created_at)}
+                      />
+                    </div>
+                  )
+                ) : (
+                  <div className="divide-y divide-slate-100 dark:divide-[#292D35]">
+                    <InfoRow
+                      label="Account role"
+                      value={roleLabel}
+                    />
+
+                    <InfoRow
+                      label="Member since"
+                      value={formatDate(profile.created_at)}
+                    />
+                  </div>
+                )}
+
+                {/* ACCOUNT STATUS */}
+                <div className="mt-5 border-t border-slate-200 pt-5 dark:border-[#292D35]">
+                  <p className="mb-3 text-[10px] font-bold uppercase tracking-[1.4px] text-slate-400">
+                    Account status
+                  </p>
+
+                  <div className="flex flex-wrap gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-bold ${
+                        accountActive
+                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                      }`}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                      Account {accountStatus}
+                    </span>
+
+                    {isStudent && isVerified && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-[10px] font-bold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+                        <BadgeCheck size={13} />
+                        Verified student
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            {/* SAVE ACTIONS */}
+            {editing && (
+              <div className="mt-5 flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 dark:border-[#292D35] sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={cancelEditing}
+                  disabled={saving}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-[#383D47] dark:text-slate-300 dark:hover:bg-[#20242B]"
+                >
+                  <X size={15} />
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#F36B21] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#DD5711] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {saving ? (
+                    <LoaderCircle size={15} className="animate-spin" />
+                  ) : (
+                    <Save size={15} />
+                  )}
+
+                  {saving ? "Saving changes..." : "Save changes"}
+                </button>
+              </div>
+            )}
+          </form>
         </div>
       </section>
 
-      {/* MESSAGES */}
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
-        >
-          <AlertCircle size={16} className="mt-0.5 shrink-0" />
-          {error}
-        </div>
-      )}
-
-      {success && (
-        <div
-          role="status"
-          className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300"
-        >
-          <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
-          {success}
-        </div>
-      )}
-
-      {/* PROFILE DETAILS */}
-
-      <form onSubmit={handleSave} className="grid grid-cols-1 gap-5 lg:grid-cols-[1.2fr_0.8fr]">
-
-        {/* PERSONAL INFORMATION */}
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#292421] dark:bg-[#141416] sm:p-6">
-          <div className="mb-5 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FFF1E7] text-[#C95B1D] dark:bg-[#302014] dark:text-orange-300">
-              <UserRound size={19} />
-            </div>
-
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Personal information
-              </h3>
-
-              <p className="text-[10px] text-slate-400">
-                Your basic account details
-              </p>
-            </div>
-          </div>
-
-          {editing ? (
-            <div className="space-y-4">
-              {[
-                {
-                  key: "firstName" as const,
-                  label: "First name",
-                  required: true,
-                },
-                {
-                  key: "middleName" as const,
-                  label: "Middle name",
-                  required: false,
-                },
-                {
-                  key: "lastName" as const,
-                  label: "Last name",
-                  required: true,
-                },
-              ].map((field) => (
-                <label key={field.key} className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    {field.label}
-                    {field.required && (
-                      <span className="text-red-500"> *</span>
-                    )}
-                  </span>
-
-                  <input
-                    value={form[field.key]}
-                    onChange={(event) =>
-                      updateField(field.key, event.target.value)
-                    }
-                    required={field.required}
-                    maxLength={60}
-                    className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-[#F36B21] focus:ring-4 focus:ring-orange-500/10 dark:border-[#38302A] dark:bg-[#191613] dark:text-white"
-                  />
-                </label>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <InfoField
-                label="First name"
-                value={profile.first_name}
-                icon={UserRound}
-              />
-
-              <InfoField
-                label="Middle name"
-                value={profile.middle_name}
-                icon={UserRound}
-              />
-
-              <InfoField
-                label="Last name"
-                value={profile.last_name}
-                icon={UserRound}
-              />
-
-              <InfoField
-                label="Account role"
-                value={roleLabel}
-                icon={ShieldCheck}
-              />
-            </div>
-          )}
-
-          <div className="mt-5 border-t border-slate-100 pt-5 dark:border-[#292421]">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <InfoField
-                label="Email address"
-                value={user.email}
-                icon={Mail}
-              />
-
-              <InfoField
-                label="Phone number"
-                value={profile.phone}
-                icon={Phone}
-              />
-            </div>
-
-            <div className="mt-3 flex items-start gap-2 rounded-xl bg-slate-50 p-3 dark:bg-[#171412]">
-              <LockKeyhole
-                size={15}
-                className="mt-0.5 shrink-0 text-slate-400"
-              />
-
-              <p className="text-[10px] leading-relaxed text-slate-500">
-                Email and phone are read-only here. Contact changes
-                should be made through a verified update process.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* ACADEMIC INFORMATION */}
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#292421] dark:bg-[#141416] sm:p-6">
-          <div className="mb-5 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600 dark:bg-[#251D32] dark:text-violet-300">
-              <GraduationCap size={20} />
-            </div>
-
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Academic information
-              </h3>
-
-              <p className="text-[10px] text-slate-400">
-                Your college details
-              </p>
-            </div>
-          </div>
-
-          {isStudent ? (
-            editing ? (
-              <div className="space-y-4">
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Academic year
-                  </span>
-
-                  <select
-                    value={form.academicYear}
-                    onChange={(event) =>
-                      updateField("academicYear", event.target.value)
-                    }
-                    required
-                    className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#F36B21] focus:ring-4 focus:ring-orange-500/10 dark:border-[#38302A] dark:bg-[#191613] dark:text-white"
-                  >
-                    <option value="">Select year</option>
-                    <option value="FY">First Year (FY)</option>
-                    <option value="SY">Second Year (SY)</option>
-                    <option value="TY">Third Year (TY)</option>
-                  </select>
-                </label>
-
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Course / Branch
-                  </span>
-
-                  <select
-                    value={form.course}
-                    onChange={(event) =>
-                      updateField("course", event.target.value)
-                    }
-                    required
-                    className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#F36B21] focus:ring-4 focus:ring-orange-500/10 dark:border-[#38302A] dark:bg-[#191613] dark:text-white"
-                  >
-                    <option value="">Select course</option>
-                    <option value="BMS">BMS</option>
-                    <option value="BBA">BBA</option>
-                    <option value="BCom">BCom</option>
-                    <option value="BSc CS">BSc Computer Science</option>
-                    <option value="BSc IT">BSc Information Technology</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </label>
-
-                {form.course === "Other" && (
-                  <label className="block">
-                    <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Custom course name
-                    </span>
-
-                    <input
-                      value={form.customCourse}
-                      onChange={(event) =>
-                        updateField("customCourse", event.target.value)
-                      }
-                      required
-                      placeholder="Enter your course"
-                      className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-[#F36B21] dark:border-[#38302A] dark:bg-[#191613] dark:text-white"
-                    />
-                  </label>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <InfoField
-                  label="Academic year"
-                  value={profile.academic_year}
-                  icon={CalendarDays}
-                />
-
-                <InfoField
-                  label="Course / Branch"
-                  value={courseDisplay}
-                  icon={GraduationCap}
-                />
-              </div>
-            )
-          ) : (
-            <div className="rounded-xl bg-slate-50 p-4 dark:bg-[#171412]">
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Administrator account
-              </p>
-
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Academic information is not required for this account.
-              </p>
-            </div>
-          )}
-
-          <div className="mt-5 border-t border-slate-100 pt-4 dark:border-[#292421]">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              Member since
-            </p>
-
-            <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
-              {formatDate(profile.created_at)}
-            </p>
-          </div>
-        </section>
-
-        {/* SAVE ACTION */}
-
-        {editing && (
-          <div className="flex flex-wrap justify-end gap-2 lg:col-span-2">
-            <button
-              type="button"
-              onClick={cancelEditing}
-              disabled={saving}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-[#38302A] dark:bg-[#191613] dark:text-slate-300"
-            >
-              <X size={15} />
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#F36B21] px-5 text-xs font-bold text-white shadow-sm transition hover:bg-[#DD5711] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {saving ? (
-                <LoaderCircle size={16} className="animate-spin" />
-              ) : (
-                <Save size={16} />
-              )}
-
-              {saving ? "Saving changes..." : "Save changes"}
-            </button>
-          </div>
-        )}
-      </form>
-
       {/* VERIFICATION AND DOCUMENTS */}
-
       {isStudent && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#292421] dark:bg-[#141416] sm:p-6">
-          <div className="mb-5 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-[#172B22] dark:text-emerald-300">
-              <ShieldCheck size={20} />
-            </div>
-
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Verification & documents
-              </h3>
-
-              <p className="text-[10px] text-slate-400">
-                Your submitted registration documents
-              </p>
-            </div>
-          </div>
+        <section className="mx-auto mt-5 w-full max-w-[1180px] rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#292D35] dark:bg-[#141619] sm:p-7">
+          <SectionHeading
+            title="Verification & documents"
+            subtitle="Your submitted registration documents"
+            icon={ShieldCheck}
+          />
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <StatusCard
+            <DocumentRow
               title="Profile photograph"
               description="Photo submitted during registration"
               icon={Camera}
-              status={
-                profile.profile_photo_path
-                  ? "complete"
-                  : "missing"
-              }
+              uploaded={Boolean(profile.profile_photo_path)}
             />
 
-            <StatusCard
+            <DocumentRow
               title="College identity card"
               description="College ID submitted for review"
               icon={CreditCard}
-              status={
-                profile.college_id_file_path
-                  ? "complete"
-                  : "missing"
-              }
+              uploaded={Boolean(profile.college_id_file_path)}
             />
           </div>
 
+          {/* VERIFICATION RESULT */}
           <div
-            className={`mt-4 flex items-start gap-2 rounded-xl p-3 ${
+            className={`mt-4 flex items-start gap-3 rounded-xl p-4 ${
               isVerified
                 ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
                 : isRejected
@@ -939,11 +921,11 @@ export default function Profile() {
             }`}
           >
             {isVerified ? (
-              <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+              <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
             ) : isRejected ? (
-              <AlertCircle size={16} className="mt-0.5 shrink-0" />
+              <AlertCircle size={17} className="mt-0.5 shrink-0" />
             ) : (
-              <Clock3 size={16} className="mt-0.5 shrink-0" />
+              <Clock3 size={17} className="mt-0.5 shrink-0" />
             )}
 
             <div>
@@ -954,9 +936,9 @@ export default function Profile() {
               <p className="mt-1 text-[10px] leading-relaxed">
                 {profile.verification_reason ||
                   (isVerified
-                    ? "Your submitted documents have been marked as verified."
+                    ? "Your submitted documents have been verified by college administration."
                     : isRejected
-                      ? "Please contact college administration for details about your verification."
+                      ? "Your submitted documents were not approved. Please follow the instructions from college administration."
                       : "Your documents are awaiting review by college administration.")}
               </p>
             </div>
@@ -965,11 +947,10 @@ export default function Profile() {
       )}
 
       {/* ACCOUNT SECURITY */}
-
-      <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#292421] dark:bg-[#141416] sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <section className="mx-auto mt-5 flex w-full max-w-[1180px] flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#292D35] dark:bg-[#141619] sm:flex-row sm:items-center sm:justify-between sm:p-7">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-[#27272A] dark:text-slate-300">
-            <LockKeyhole size={19} />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-[#292D35] dark:text-slate-300">
+            <LockKeyhole size={18} />
           </div>
 
           <div>
@@ -978,24 +959,23 @@ export default function Profile() {
             </p>
 
             <p className="mt-1 text-[10px] text-slate-400">
-              Manage your account preferences and sign-in settings.
+              Manage your password and account preferences.
             </p>
           </div>
         </div>
 
         <Link
           to={isStudent ? "/student/settings" : "/admin/settings"}
-          className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-[#38302A] dark:text-slate-300 dark:hover:bg-[#24201C]"
+          className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 px-4 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-[#383D47] dark:text-slate-300 dark:hover:bg-[#20242B]"
         >
           Open Settings
         </Link>
       </section>
 
       {/* BACK TO DASHBOARD */}
-
-      <div className="pb-2">
+      <div className="mx-auto mt-6 w-full max-w-[1180px] pb-3">
         <Link
-          to={isStudent ? "/student/dashboard" : "/admin/overview"}
+          to={dashboardPath}
           className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-slate-900 dark:hover:text-white"
         >
           <ArrowLeft size={15} />
