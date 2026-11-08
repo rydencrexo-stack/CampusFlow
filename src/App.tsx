@@ -1,4 +1,3 @@
-
 import {
   useEffect,
   useState,
@@ -24,7 +23,7 @@ import {
 } from "lucide-react";
 
 // =====================================================
-// LAYOUT AND COMPONENTS
+// LAYOUT
 // =====================================================
 
 import PortalLayout from "./layouts/PortalLayout";
@@ -44,6 +43,14 @@ import Register from "./pages/student/Register";
 import Login from "./pages/student/Login";
 import ForgotPassword from "./pages/student/ForgotPassword";
 import ResetPassword from "./pages/student/ResetPassword";
+
+import DirectorLogin from "./pages/director/DirectorLogin";
+
+// =====================================================
+// DIRECTOR PAGES
+// =====================================================
+
+import DirectorDashboard from "./pages/director/DirectorDashboard";
 
 // =====================================================
 // STUDENT PAGES
@@ -77,16 +84,35 @@ import CertificationManagement from "./pages/admin/CertificationManagement";
 import {
   useAuth,
   type CampusProfile,
+  type CampusUserRole,
 } from "./contexts/AuthContext";
 
 // =====================================================
 // COMMON HELPERS
 // =====================================================
 
+const ADMIN_ROLES: CampusUserRole[] = [
+  "admin",
+  "faculty",
+  "hackathon-head",
+  "resource-manager",
+  "verification-admin",
+];
+
+function isAdminRole(role: CampusUserRole): boolean {
+  return ADMIN_ROLES.includes(role);
+}
+
 function getHomePath(profile: CampusProfile): string {
-  return profile.role === "student"
-    ? "/student/dashboard"
-    : "/admin/overview";
+  if (profile.role === "director") {
+    return "/director/dashboard";
+  }
+
+  if (profile.role === "student") {
+    return "/student/dashboard";
+  }
+
+  return "/admin/overview";
 }
 
 // =====================================================
@@ -95,14 +121,14 @@ function getHomePath(profile: CampusProfile): string {
 
 function LoadingScreen() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F4F6FA] dark:bg-[#0b1220]">
+    <main className="flex min-h-screen items-center justify-center bg-[#F3EAE1] dark:bg-[#09090B]">
       <div className="flex flex-col items-center gap-3">
         <LoaderCircle
           size={32}
-          className="animate-spin text-blue-600"
+          className="animate-spin text-[#B96F3E] dark:text-orange-300"
         />
 
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           Loading CampusFlow...
         </p>
       </div>
@@ -120,7 +146,6 @@ function SessionStatePage({
   message: string;
 }) {
   const navigate = useNavigate();
-
   const { signOut } = useAuth();
 
   const [busy, setBusy] = useState(false);
@@ -139,7 +164,7 @@ function SessionStatePage({
     } catch (error) {
       console.error(
         "CampusFlow sign-out error:",
-        error,
+        error
       );
 
       setBusy(false);
@@ -147,18 +172,17 @@ function SessionStatePage({
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F4F6FA] px-4 dark:bg-[#0b1220]">
-      <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-xl dark:border-slate-700 dark:bg-slate-900">
-
+    <main className="flex min-h-screen items-center justify-center bg-[#F3EAE1] px-4 dark:bg-[#09090B]">
+      <div className="w-full max-w-md rounded-3xl border border-[#E5D8CC] bg-[#FFF9F2] p-7 text-center shadow-xl dark:border-[#303036] dark:bg-[#141416]">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950">
           <Construction size={27} />
         </div>
 
-        <h1 className="mt-5 text-xl font-bold text-slate-900 dark:text-white">
+        <h1 className="mt-5 text-xl font-bold text-[#382A22] dark:text-white">
           Account access unavailable
         </h1>
 
-        <p className="mt-3 text-sm leading-relaxed text-slate-500">
+        <p className="mt-3 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
           {message}
         </p>
 
@@ -166,13 +190,12 @@ function SessionStatePage({
           type="button"
           onClick={handleSignOut}
           disabled={busy}
-          className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#382A22] px-4 text-sm font-semibold text-white transition hover:bg-[#49372C] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-700 dark:hover:bg-slate-600"
         >
           <LogOut size={16} />
 
           {busy ? "Signing out..." : "Sign out"}
         </button>
-
       </div>
     </main>
   );
@@ -201,8 +224,7 @@ function PlaceholderPage({
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <div className="w-full max-w-md text-center">
-
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-950">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F3E5D7] text-[#A85E32] dark:bg-[#302116] dark:text-orange-300">
           <Construction size={30} strokeWidth={1.6} />
         </div>
 
@@ -210,7 +232,7 @@ function PlaceholderPage({
           {title}
         </h2>
 
-        <p className="mt-3 text-sm leading-relaxed text-slate-500">
+        <p className="mt-3 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
           {description}
         </p>
 
@@ -222,13 +244,12 @@ function PlaceholderPage({
         <div>
           <Link
             to={homePath}
-            className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-xs font-semibold text-white transition hover:bg-slate-700"
+            className="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#382A22] px-5 py-3 text-xs font-semibold text-white transition hover:bg-[#49372C] dark:bg-slate-700 dark:hover:bg-slate-600"
           >
             <ArrowLeft size={15} />
             Back to dashboard
           </Link>
         </div>
-
       </div>
     </div>
   );
@@ -267,14 +288,14 @@ function ProfileBootstrap({
       } catch (error) {
         console.error(
           "CampusFlow profile refresh failed:",
-          error,
+          error
         );
 
         if (active) {
           setRefreshError(
             error instanceof Error
               ? error.message
-              : "Unable to load your profile.",
+              : "Unable to load your profile."
           );
         }
       }
@@ -415,16 +436,102 @@ function ProtectedProfileContent({
     );
   }
 
-  const isStudent = profile.role === "student";
-
-  // Students cannot access administrator routes.
-  if (role === "student" && !isStudent) {
-    return <Navigate to="/admin/overview" replace />;
+  // Directors must never enter student or admin portals.
+  if (profile.role === "director") {
+    return (
+      <Navigate
+        to="/director/dashboard"
+        replace
+      />
+    );
   }
 
-  // Administrators cannot access student routes.
-  if (role === "admin" && isStudent) {
-    return <Navigate to="/student/dashboard" replace />;
+  // Only student accounts can access student routes.
+  if (role === "student" && profile.role !== "student") {
+    return (
+      <Navigate
+        to={getHomePath(profile)}
+        replace
+      />
+    );
+  }
+
+  // Only recognized administrator roles can access admin routes.
+  if (role === "admin" && !isAdminRole(profile.role)) {
+    return (
+      <Navigate
+        to={getHomePath(profile)}
+        replace
+      />
+    );
+  }
+
+  return <Outlet />;
+}
+
+// =====================================================
+// DIRECTOR ROUTE PROTECTION
+// =====================================================
+
+function DirectorProtectedRoute() {
+  const {
+    user,
+    loading,
+  } = useAuth();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
+  if (!user) {
+    return (
+      <Navigate
+        to="/director/login"
+        replace
+      />
+    );
+  }
+
+  return (
+    <ProfileBootstrap>
+      <ProtectedDirectorContent />
+    </ProfileBootstrap>
+  );
+}
+
+// =====================================================
+// PROTECTED DIRECTOR CONTENT
+// =====================================================
+
+function ProtectedDirectorContent() {
+  const {
+    user,
+    profile,
+  } = useAuth();
+
+  if (!user || !profile) {
+    return <LoadingScreen />;
+  }
+
+  if (profile.account_status !== "active") {
+    return (
+      <SessionStatePage
+        message={
+          profile.verification_reason ||
+          "Your Director account is currently restricted."
+        }
+      />
+    );
+  }
+
+  // Strict Director role verification.
+  if (profile.role !== "director") {
+    return (
+      <Navigate
+        to={getHomePath(profile)}
+        replace
+      />
+    );
   }
 
   return <Outlet />;
@@ -662,15 +769,18 @@ function getAdminPageElement(path: string) {
 function AppRoutes() {
   return (
     <Routes>
-
-      {/* PUBLIC HOME */}
+      {/* =================================================
+          PUBLIC HOME
+      ================================================= */}
 
       <Route
         path="/"
         element={<HomeRedirect />}
       />
 
-      {/* PASSWORD RECOVERY */}
+      {/* =================================================
+          PASSWORD RECOVERY
+      ================================================= */}
 
       <Route
         path="/forgot-password"
@@ -682,33 +792,75 @@ function AppRoutes() {
         element={<ResetPassword />}
       />
 
-      {/* PUBLIC REGISTRATION */}
+      {/* =================================================
+          PUBLIC REGISTRATION
+      ================================================= */}
 
       <Route
         path="/register"
         element={<Register />}
       />
 
-      {/* PUBLIC LOGIN */}
+      {/* =================================================
+          PUBLIC LOGIN ROUTES
+      ================================================= */}
 
       <Route element={<PublicOnly />}>
         <Route
           path="/login"
           element={<Login />}
         />
+
+        <Route
+          path="/director/login"
+          element={<DirectorLogin />}
+        />
       </Route>
 
-      {/* STUDENT PORTAL */}
+      {/* =================================================
+          DIRECTOR CONSOLE
+          Separate from Student and Admin Portals
+      ================================================= */}
+
+      <Route element={<DirectorProtectedRoute />}>
+        <Route
+          path="/director"
+          element={<Outlet />}
+        >
+          <Route
+            index
+            element={
+              <Navigate
+                to="dashboard"
+                replace
+              />
+            }
+          />
+
+          <Route
+            path="dashboard"
+            element={<DirectorDashboard />}
+          />
+        </Route>
+      </Route>
+
+      {/* =================================================
+          STUDENT PORTAL
+      ================================================= */}
 
       <Route element={<ProtectedRoute role="student" />}>
         <Route
           path="/student"
           element={<PortalLayout role="student" />}
         >
-
           <Route
             index
-            element={<Navigate to="dashboard" replace />}
+            element={
+              <Navigate
+                to="dashboard"
+                replace
+              />
+            }
           />
 
           <Route
@@ -740,21 +892,26 @@ function AppRoutes() {
               />
             );
           })}
-
         </Route>
       </Route>
 
-      {/* ADMIN PORTAL */}
+      {/* =================================================
+          ADMIN PORTAL
+      ================================================= */}
 
       <Route element={<ProtectedRoute role="admin" />}>
         <Route
           path="/admin"
           element={<PortalLayout role="admin" />}
         >
-
           <Route
             index
-            element={<Navigate to="overview" replace />}
+            element={
+              <Navigate
+                to="overview"
+                replace
+              />
+            }
           />
 
           <Route
@@ -791,17 +948,22 @@ function AppRoutes() {
               />
             );
           })}
-
         </Route>
       </Route>
 
-      {/* UNKNOWN ROUTES */}
+      {/* =================================================
+          UNKNOWN ROUTES
+      ================================================= */}
 
       <Route
         path="*"
-        element={<Navigate to="/" replace />}
+        element={
+          <Navigate
+            to="/"
+            replace
+          />
+        }
       />
-
     </Routes>
   );
 }

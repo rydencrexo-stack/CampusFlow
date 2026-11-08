@@ -17,6 +17,7 @@ import { supabase } from "../lib/supabase";
 export type CampusUserRole =
   | "student"
   | "admin"
+  | "director"
   | "faculty"
   | "hackathon-head"
   | "resource-manager"
