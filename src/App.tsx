@@ -585,6 +585,12 @@ function HomeRedirect() {
 
 const studentPages = [
   {
+  path: "academics",
+  title: "Academics",
+  description:
+    "Access academic notes, assignments, practicals, timetable information and learning resources.",
+  },
+  {
     path: "calendar",
     title: "Campus Calendar",
     description:

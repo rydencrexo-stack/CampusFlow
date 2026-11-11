@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   Outlet,
@@ -11,6 +12,7 @@ import {
   ChevronRight,
   Menu,
   LayoutDashboard,
+  House,
   MessageSquare,
   BriefcaseBusiness,
   ShieldCheck,
@@ -18,6 +20,7 @@ import {
   Users,
   FileCheck,
   Settings,
+  BookOpen,
 } from "lucide-react";
 
 import Sidebar from "../components/Sidebar";
@@ -35,6 +38,7 @@ const pageTitles: Record<string, string> = {
   campus: "Smart Campus",
   calendar: "Campus Calendar",
   career: "Career Hub",
+  academics: "Academics",
   cybersecurity: "Cybersecurity Academy",
   certifications: "Certification Hub",
   notifications: "Notifications",
@@ -88,21 +92,22 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
         .toUpperCase()
     : (user?.email?.slice(0, 2) ?? "CF").toUpperCase();
 
+  // Home is deliberately placed in the centre.
   const studentBottomNav = [
-    {
-      name: "Home",
-      path: "/student/dashboard",
-      icon: LayoutDashboard,
-    },
     {
       name: "Issues",
       path: "/student/issues",
       icon: MessageSquare,
     },
     {
-      name: "Career",
-      path: "/student/career",
-      icon: BriefcaseBusiness,
+      name: "Academics",
+      path: "/student/academics",
+      icon: BookOpen,
+    },
+    {
+      name: "Home",
+      path: "/student/dashboard",
+      icon: House,
     },
     {
       name: "CTF",
@@ -169,12 +174,11 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
       />
 
       {/* Main content */}
-      <main className="min-h-screen min-w-0 pb-[calc(76px+env(safe-area-inset-bottom))] pt-[64px] lg:pb-0 lg:pt-[72px] lg:pl-[258px]">
+      <main className="min-h-screen min-w-0 pb-[calc(108px+env(safe-area-inset-bottom))] pt-[64px] sm:pt-[72px] lg:pb-0 lg:pt-[72px] lg:pl-[258px]">
 
         {/* Topbar */}
         <header className="fixed inset-x-0 top-0 z-30 flex h-[64px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-xl sm:h-[72px] sm:px-6 lg:left-[258px] lg:px-8">
 
-          {/* Left section */}
           <div className="flex min-w-0 items-center gap-3">
 
             {/* Mobile hamburger */}
@@ -205,7 +209,6 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
           {/* Right section */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
-            {/* Date - desktop only */}
             <div className="hidden text-xs text-slate-400 xl:block">
               {today}
             </div>
@@ -223,7 +226,7 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
               </div>
             </div>
 
-            {/* Notification */}
+            {/* Notifications */}
             <Link
               to={notificationPath}
               aria-label="Notifications"
@@ -234,7 +237,7 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
               <span className="absolute right-[8px] top-[7px] h-2 w-2 rounded-full border-2 border-white bg-blue-500" />
             </Link>
 
-            {/* Clickable profile avatar */}
+            {/* Profile avatar */}
             <div className="border-l border-slate-200 pl-2 sm:pl-3">
               <Link
                 to={profilePath}
@@ -258,47 +261,127 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
         </section>
       </main>
 
-      {/* Mobile bottom navigation */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur-xl lg:hidden"
-      >
-        <div className="mx-auto flex h-[62px] max-w-lg items-center justify-around">
-          {bottomNav.map((item) => {
-            const Icon = item.icon;
+      {/* Student floating navigation */}
+      {isStudent && (
+        <nav
+          aria-label="Student mobile navigation"
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-28px)] max-w-[460px] -translate-x-1/2 lg:hidden"
+        >
+          <div className="relative flex h-[72px] items-center justify-around gap-1 rounded-full border border-white bg-white/95 px-2 shadow-[0_8px_35px_rgba(15,23,42,0.13)] backdrop-blur-2xl">
 
-            return (
-              <NavLink
-                key={item.name}
-                to={item.path}
-                end
-                className={({ isActive }) =>
-                  `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 transition ${
-                    isActive
-                      ? isStudent
-                        ? "text-blue-600"
-                        : "text-teal-700"
-                      : "text-slate-400 hover:text-slate-700"
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <Icon
-                      size={19}
-                      strokeWidth={isActive ? 2.4 : 1.8}
-                    />
+            {studentBottomNav.map((item) => {
+              const Icon = item.icon;
+              const isHome = item.name === "Home";
 
-                    <span className="text-[10px] font-semibold">
-                      {item.name}
-                    </span>
-                  </>
-                )}
-              </NavLink>
-            );
-          })}
-        </div>
-      </nav>
+              return (
+                <NavLink
+                  key={item.name}
+                  to={item.path}
+                  end
+                  aria-label={item.name}
+                  className={`group relative flex h-full min-w-0 flex-1 items-center justify-center ${
+                    isHome ? "z-10" : ""
+                  }`}
+                >
+                  {({ isActive }) =>
+                    isHome ? (
+                      /* Raised centre Home button */
+                      <div
+                        className={`relative flex h-[82px] w-[82px] -translate-y-[13px] flex-col items-center justify-center gap-1 rounded-[28px] border-2 border-white bg-gradient-to-br from-[#65A5FF] via-[#347FF4] to-[#1762E8] text-white shadow-[0_8px_24px_rgba(37,99,235,0.42)] transition-all duration-300 ease-out group-active:scale-95 ${
+                          isActive
+                            ? "shadow-[0_8px_30px_rgba(37,99,235,0.55)]"
+                            : "hover:-translate-y-[16px] hover:shadow-[0_12px_30px_rgba(37,99,235,0.48)]"
+                        }`}
+                      >
+                        <Icon
+                          size={27}
+                          strokeWidth={2.1}
+                          className="transition-transform duration-300 group-hover:scale-110"
+                        />
+
+                        <span className="text-[11px] font-bold tracking-wide">
+                          Home
+                        </span>
+
+                        {isActive && (
+                          <span className="absolute -bottom-[7px] h-1 w-1 rounded-full bg-white shadow-sm" />
+                        )}
+                      </div>
+                    ) : (
+                      /* Normal navigation items */
+                      <div
+                        className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 transition-all duration-300 ${
+                          isActive
+                            ? "bg-blue-50 text-blue-700"
+                            : "text-slate-400 hover:bg-slate-50 hover:text-slate-700"
+                        }`}
+                      >
+                        <Icon
+                          size={22}
+                          strokeWidth={isActive ? 2.3 : 1.7}
+                          className="transition-transform duration-300 group-active:scale-90"
+                        />
+
+                        <span
+                          className={`truncate text-[10px] leading-none ${
+                            isActive
+                              ? "font-bold"
+                              : "font-medium"
+                          }`}
+                        >
+                          {item.name}
+                        </span>
+                      </div>
+                    )
+                  }
+                </NavLink>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* Admin mobile navigation - unchanged */}
+      {!isStudent && (
+        <nav
+          aria-label="Admin mobile navigation"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur-xl lg:hidden"
+        >
+          <div className="mx-auto flex h-[62px] max-w-lg items-center justify-around">
+            {bottomNav.map((item) => {
+              const Icon = item.icon;
+
+              return (
+                <NavLink
+                  key={item.name}
+                  to={item.path}
+                  end
+                  className={({ isActive }) =>
+                    `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 transition ${
+                      isActive
+                        ? "text-teal-700"
+                        : "text-slate-400 hover:text-slate-700"
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        size={19}
+                        strokeWidth={isActive ? 2.4 : 1.8}
+                      />
+
+                      <span className="text-[10px] font-semibold">
+                        {item.name}
+                      </span>
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }

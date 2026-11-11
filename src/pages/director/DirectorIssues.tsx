@@ -10,7 +10,6 @@ import { Link } from "react-router-dom";
 
 import {
   AlertCircle,
-  CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,

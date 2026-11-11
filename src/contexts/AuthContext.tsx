@@ -27,6 +27,7 @@ export interface CampusProfile {
   id: string;
   email: string | null;
   username: string | null;
+  student_navigation_number: string | null;
 
   role: CampusUserRole;
   is_primary_admin: boolean;

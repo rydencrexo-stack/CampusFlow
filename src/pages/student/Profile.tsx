@@ -1,3 +1,4 @@
+
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -5,8 +6,10 @@ import {
   ArrowLeft,
   BadgeCheck,
   Camera,
+  Check,
   CheckCircle2,
   Clock3,
+  Copy,
   CreditCard,
   LoaderCircle,
   LockKeyhole,
@@ -181,6 +184,8 @@ export default function Profile() {
   const [photoUrl, setPhotoUrl] = useState("");
   const [form, setForm] = useState<ProfileForm>(initialForm);
 
+  const [snnCopied, setSnnCopied] = useState(false);
+
   const isStudent = profile?.role === "student";
 
   // Initialize the editable profile fields.
@@ -218,7 +223,7 @@ export default function Profile() {
       if (photoError) {
         console.error(
           "Unable to load profile photograph:",
-          photoError
+          photoError,
         );
 
         setPhotoUrl("");
@@ -235,9 +240,35 @@ export default function Profile() {
     };
   }, [profile?.profile_photo_path]);
 
+  // Copy the permanent Student Navigation Number.
+  async function handleCopySnn() {
+    const snn = profile?.student_navigation_number;
+
+    if (!snn) return;
+
+    try {
+      await navigator.clipboard.writeText(snn);
+
+      setSnnCopied(true);
+
+      window.setTimeout(() => {
+        setSnnCopied(false);
+      }, 2000);
+    } catch (copyError) {
+      console.error(
+        "Unable to copy Student Navigation Number:",
+        copyError,
+      );
+
+      setError(
+        "Unable to copy your SNN. Please copy it manually.",
+      );
+    }
+  }
+
   function updateField<K extends keyof ProfileForm>(
     field: K,
-    value: ProfileForm[K]
+    value: ProfileForm[K],
   ) {
     setForm((previous) => ({
       ...previous,
@@ -292,7 +323,7 @@ export default function Profile() {
       (middleName && !validName.test(middleName))
     ) {
       setError(
-        "Please enter valid names using letters, spaces, hyphens or apostrophes."
+        "Please enter valid names using letters, spaces, hyphens or apostrophes.",
       );
       return;
     }
@@ -347,7 +378,7 @@ export default function Profile() {
 
       if (updateError || !data) {
         throw new Error(
-          updateError?.message || "Your profile could not be updated."
+          updateError?.message || "Your profile could not be updated.",
         );
       }
 
@@ -361,7 +392,7 @@ export default function Profile() {
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to update your profile. Please try again."
+          : "Unable to update your profile. Please try again.",
       );
     } finally {
       setSaving(false);
@@ -572,6 +603,47 @@ export default function Profile() {
                 </span>
               )}
             </div>
+
+            {/* STUDENT NAVIGATION NUMBER */}
+            {isStudent && (
+              <div className="mx-auto mt-5 w-full max-w-md rounded-2xl border border-orange-200 bg-orange-50/70 p-4 dark:border-orange-900/40 dark:bg-orange-950/20">
+                <p className="text-[10px] font-bold uppercase tracking-[1.5px] text-orange-600 dark:text-orange-400">
+                  Student Navigation Number
+                </p>
+
+                <div className="mt-2 flex items-center justify-between gap-3">
+                  <p className="min-w-0 break-all font-mono text-sm font-bold tracking-wide text-slate-900 dark:text-white sm:text-base">
+                    {profile.student_navigation_number || "Not assigned"}
+                  </p>
+
+                  {profile.student_navigation_number && (
+                    <button
+                      type="button"
+                      onClick={handleCopySnn}
+                      className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-orange-200 bg-white px-3 text-xs font-bold text-orange-700 transition hover:bg-orange-100 dark:border-orange-900/50 dark:bg-[#20242B] dark:text-orange-300 dark:hover:bg-orange-950/40"
+                      aria-label="Copy Student Navigation Number"
+                    >
+                      {snnCopied ? (
+                        <>
+                          <Check size={14} />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={14} />
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                <p className="mt-2 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
+                  Your permanent CampusFlow student identifier. Keep it for
+                  future academic services and student activities.
+                </p>
+              </div>
+            )}
 
             {/* EDIT PROFILE */}
             <div className="mt-5 flex justify-center">
