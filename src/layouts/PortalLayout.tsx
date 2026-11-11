@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import {
   Outlet,
@@ -14,13 +13,13 @@ import {
   LayoutDashboard,
   House,
   MessageSquare,
-  BriefcaseBusiness,
   ShieldCheck,
   UserRound,
-  Users,
+  BookOpen,
+  BriefcaseBusiness,
   FileCheck,
   Settings,
-  BookOpen,
+  Users,
 } from "lucide-react";
 
 import Sidebar from "../components/Sidebar";
@@ -274,7 +273,6 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
 
             {studentBottomNav.map((item) => {
               const Icon = item.icon;
-              const isHome = item.name === "Home";
 
               return (
                 <NavLink
@@ -282,13 +280,10 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
                   to={item.path}
                   end
                   aria-label={item.name}
-                  className={`group relative flex h-full min-w-0 flex-1 items-center justify-center ${
-                    isHome ? "z-10" : ""
-                  }`}
+                  className="group relative z-10 flex h-full min-w-0 flex-1 items-center justify-center"
                 >
                   {({ isActive }) =>
-                    isHome ? (
-                      /* Raised centre Home button */
+                    item.name === "Home" ? (
                       <div
                         className={`relative flex h-[70px] w-[70px] -translate-y-[9px] flex-col items-center justify-center gap-0.5 rounded-[23px] border-2 border-white bg-gradient-to-br from-[#65A5FF] via-[#347FF4] to-[#1762E8] text-white shadow-[0_6px_20px_rgba(37,99,235,0.35)] transition-all duration-300 ease-out group-active:scale-95 ${
                           isActive
@@ -296,21 +291,13 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
                             : "hover:-translate-y-[11px]"
                         }`}
                       >
-                        <Icon
-                          size={23}
-                          strokeWidth={2.1}
-                        />
-
-                        <span className="text-[10px] font-bold">
-                          Home
-                        </span>
-
+                        <Icon size={23} strokeWidth={2.1} />
+                        <span className="text-[10px] font-bold">Home</span>
                         {isActive && (
                           <span className="absolute -bottom-[6px] h-1 w-1 rounded-full bg-white" />
                         )}
                       </div>
                     ) : (
-                      /* Normal navigation items */
                       <div
                         className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 transition-all duration-300 ${
                           isActive
@@ -322,12 +309,9 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
                           size={20}
                           strokeWidth={isActive ? 2.2 : 1.7}
                         />
-
                         <span
                           className={`truncate text-[9px] leading-none ${
-                            isActive
-                              ? "font-bold"
-                              : "font-medium"
+                            isActive ? "font-bold" : "font-medium"
                           }`}
                         >
                           {item.name}
