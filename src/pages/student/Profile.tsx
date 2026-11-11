@@ -1,6 +1,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+
 import {
   AlertCircle,
   ArrowLeft,
@@ -188,7 +189,7 @@ export default function Profile() {
 
   const isStudent = profile?.role === "student";
 
-  // Initialize the editable profile fields.
+  // Initialize editable profile fields.
   useEffect(() => {
     if (!profile) return;
 
@@ -468,10 +469,10 @@ export default function Profile() {
     : "/admin/overview";
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-3 pb-5 sm:px-5 xl:px-8">
+    <div className="mx-auto w-full max-w-none px-0 pb-5 sm:max-w-[1180px] sm:px-3 lg:px-5 xl:px-8">
 
       {/* PAGE INTRO */}
-      <div className="mb-7 text-center">
+      <div className="mb-6 px-2 text-center sm:mb-7 sm:px-0">
         <p className="text-[10px] font-bold uppercase tracking-[2px] text-[#F36B21]">
           CAMPUSFLOW ACCOUNT
         </p>
@@ -482,7 +483,7 @@ export default function Profile() {
       </div>
 
       {/* ERROR AND SUCCESS MESSAGES */}
-      <div className="mx-auto mb-4 w-full max-w-[1180px] space-y-3">
+      <div className="mx-auto mb-4 w-full space-y-3 px-1 sm:px-0">
         {error && (
           <div
             role="alert"
@@ -505,7 +506,7 @@ export default function Profile() {
       </div>
 
       {/* MAIN PROFILE CARD */}
-      <section className="mx-auto w-full max-w-[1180px] overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_12px_45px_rgba(15,23,42,0.05)] dark:border-[#292D35] dark:bg-[#141619] dark:shadow-none">
+      <section className="mx-auto w-full max-w-none overflow-hidden rounded-[20px] border border-slate-200 bg-white shadow-[0_12px_45px_rgba(15,23,42,0.05)] dark:border-[#292D35] dark:bg-[#141619] dark:shadow-none sm:max-w-[1180px] sm:rounded-[24px]">
 
         {/* PREMIUM COVER */}
         <div className="relative h-32 overflow-hidden sm:h-40 lg:h-44">
@@ -533,7 +534,7 @@ export default function Profile() {
         </div>
 
         {/* PROFILE HERO */}
-        <div className="relative px-5 pb-7 sm:px-8 lg:px-12">
+        <div className="relative px-3 pb-6 sm:px-8 sm:pb-7 lg:px-12">
 
           {/* AVATAR */}
           <div className="relative -mt-[52px] flex justify-center sm:-mt-[58px]">
@@ -606,12 +607,12 @@ export default function Profile() {
 
             {/* STUDENT NAVIGATION NUMBER */}
             {isStudent && (
-              <div className="mx-auto mt-5 w-full max-w-md rounded-2xl border border-orange-200 bg-orange-50/70 p-4 dark:border-orange-900/40 dark:bg-orange-950/20">
+              <div className="mx-auto mt-5 w-full max-w-none rounded-2xl border border-orange-200 bg-orange-50/70 p-4 dark:border-orange-900/40 dark:bg-orange-950/20 sm:max-w-md">
                 <p className="text-[10px] font-bold uppercase tracking-[1.5px] text-orange-600 dark:text-orange-400">
                   Student Navigation Number
                 </p>
 
-                <div className="mt-2 flex items-center justify-between gap-3">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                   <p className="min-w-0 break-all font-mono text-sm font-bold tracking-wide text-slate-900 dark:text-white sm:text-base">
                     {profile.student_navigation_number || "Not assigned"}
                   </p>
@@ -677,9 +678,9 @@ export default function Profile() {
           {/* SEPARATOR */}
           <div className="my-8 border-t border-slate-100 dark:border-[#292D35]" />
 
-          {/* EXTENDED DESKTOP INFORMATION */}
+          {/* EXTENDED INFORMATION */}
           <form onSubmit={handleSave}>
-            <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-2">
 
               {/* PERSONAL INFORMATION */}
               <section className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50/50 p-4 sm:p-6 dark:border-[#292D35] dark:bg-[#191C22]">
@@ -959,7 +960,7 @@ export default function Profile() {
 
       {/* VERIFICATION AND DOCUMENTS */}
       {isStudent && (
-        <section className="mx-auto mt-5 w-full max-w-[1180px] rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#292D35] dark:bg-[#141619] sm:p-7">
+        <section className="mx-auto mt-5 w-full max-w-none rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#292D35] dark:bg-[#141619] sm:max-w-[1180px] sm:p-7">
           <SectionHeading
             title="Verification & documents"
             subtitle="Your submitted registration documents"
@@ -1019,7 +1020,7 @@ export default function Profile() {
       )}
 
       {/* ACCOUNT SECURITY */}
-      <section className="mx-auto mt-5 flex w-full max-w-[1180px] flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#292D35] dark:bg-[#141619] sm:flex-row sm:items-center sm:justify-between sm:p-7">
+      <section className="mx-auto mt-5 flex w-full max-w-none flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#292D35] dark:bg-[#141619] sm:max-w-[1180px] sm:flex-row sm:items-center sm:justify-between sm:p-7">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 dark:bg-[#292D35] dark:text-slate-300">
             <LockKeyhole size={18} />
@@ -1045,7 +1046,7 @@ export default function Profile() {
       </section>
 
       {/* BACK TO DASHBOARD */}
-      <div className="mx-auto mt-6 w-full max-w-[1180px] pb-3">
+      <div className="mx-auto mt-6 w-full max-w-none pb-3 sm:max-w-[1180px]">
         <Link
           to={dashboardPath}
           className="inline-flex items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-slate-900 dark:hover:text-white"
