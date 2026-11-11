@@ -92,7 +92,7 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
         .toUpperCase()
     : (user?.email?.slice(0, 2) ?? "CF").toUpperCase();
 
-  // Home is deliberately placed in the centre.
+  // Student navigation - Home stays in the centre.
   const studentBottomNav = [
     {
       name: "Issues",
@@ -121,6 +121,7 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
     },
   ];
 
+  // Admin navigation remains unchanged.
   const adminBottomNav = [
     {
       name: "Overview",
@@ -179,6 +180,7 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
         {/* Topbar */}
         <header className="fixed inset-x-0 top-0 z-30 flex h-[64px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur-xl sm:h-[72px] sm:px-6 lg:left-[258px] lg:px-8">
 
+          {/* Left section */}
           <div className="flex min-w-0 items-center gap-3">
 
             {/* Mobile hamburger */}
@@ -209,6 +211,7 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
           {/* Right section */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
+            {/* Date - desktop only */}
             <div className="hidden text-xs text-slate-400 xl:block">
               {today}
             </div>
@@ -261,13 +264,13 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
         </section>
       </main>
 
-      {/* Student floating navigation */}
+      {/* Student compact floating navigation */}
       {isStudent && (
         <nav
           aria-label="Student mobile navigation"
-          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-28px)] max-w-[460px] -translate-x-1/2 lg:hidden"
+          className="fixed bottom-[calc(12px+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-40px)] max-w-[400px] -translate-x-1/2 lg:hidden"
         >
-          <div className="relative flex h-[72px] items-center justify-around gap-1 rounded-full border border-white bg-white/95 px-2 shadow-[0_8px_35px_rgba(15,23,42,0.13)] backdrop-blur-2xl">
+          <div className="relative flex h-[62px] items-center justify-around gap-1 rounded-full border border-white bg-white/95 px-2 shadow-[0_6px_25px_rgba(15,23,42,0.12)] backdrop-blur-2xl">
 
             {studentBottomNav.map((item) => {
               const Icon = item.icon;
@@ -287,43 +290,41 @@ export default function PortalLayout({ role }: PortalLayoutProps) {
                     isHome ? (
                       /* Raised centre Home button */
                       <div
-                        className={`relative flex h-[82px] w-[82px] -translate-y-[13px] flex-col items-center justify-center gap-1 rounded-[28px] border-2 border-white bg-gradient-to-br from-[#65A5FF] via-[#347FF4] to-[#1762E8] text-white shadow-[0_8px_24px_rgba(37,99,235,0.42)] transition-all duration-300 ease-out group-active:scale-95 ${
+                        className={`relative flex h-[70px] w-[70px] -translate-y-[9px] flex-col items-center justify-center gap-0.5 rounded-[23px] border-2 border-white bg-gradient-to-br from-[#65A5FF] via-[#347FF4] to-[#1762E8] text-white shadow-[0_6px_20px_rgba(37,99,235,0.35)] transition-all duration-300 ease-out group-active:scale-95 ${
                           isActive
-                            ? "shadow-[0_8px_30px_rgba(37,99,235,0.55)]"
-                            : "hover:-translate-y-[16px] hover:shadow-[0_12px_30px_rgba(37,99,235,0.48)]"
+                            ? "shadow-[0_6px_24px_rgba(37,99,235,0.45)]"
+                            : "hover:-translate-y-[11px]"
                         }`}
                       >
                         <Icon
-                          size={27}
+                          size={23}
                           strokeWidth={2.1}
-                          className="transition-transform duration-300 group-hover:scale-110"
                         />
 
-                        <span className="text-[11px] font-bold tracking-wide">
+                        <span className="text-[10px] font-bold">
                           Home
                         </span>
 
                         {isActive && (
-                          <span className="absolute -bottom-[7px] h-1 w-1 rounded-full bg-white shadow-sm" />
+                          <span className="absolute -bottom-[6px] h-1 w-1 rounded-full bg-white" />
                         )}
                       </div>
                     ) : (
                       /* Normal navigation items */
                       <div
-                        className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 transition-all duration-300 ${
+                        className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 transition-all duration-300 ${
                           isActive
                             ? "bg-blue-50 text-blue-700"
                             : "text-slate-400 hover:bg-slate-50 hover:text-slate-700"
                         }`}
                       >
                         <Icon
-                          size={22}
-                          strokeWidth={isActive ? 2.3 : 1.7}
-                          className="transition-transform duration-300 group-active:scale-90"
+                          size={20}
+                          strokeWidth={isActive ? 2.2 : 1.7}
                         />
 
                         <span
-                          className={`truncate text-[10px] leading-none ${
+                          className={`truncate text-[9px] leading-none ${
                             isActive
                               ? "font-bold"
                               : "font-medium"
