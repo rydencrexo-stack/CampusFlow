@@ -1,4 +1,3 @@
-
 import {
   useEffect,
   useState,
@@ -31,27 +30,21 @@ import {
   Home,
   LogOut,
   LoaderCircle,
+  Menu,
+  X,
   NotebookPen,
   Sparkles,
   Target,
+  Download,
+  RefreshCw,
+  Search,
+  AlertCircle,
 } from "lucide-react";
-
-// =====================================================
-// LAYOUTS
-// =====================================================
 
 import PortalLayout from "./layouts/PortalLayout";
 import SettingsPage from "./pages/shared/Settings";
 
-// =====================================================
-// PUBLIC PAGES
-// =====================================================
-
 import Landing from "./pages/Landing";
-
-// =====================================================
-// AUTHENTICATION
-// =====================================================
 
 import Register from "./pages/student/Register";
 import Login from "./pages/student/Login";
@@ -59,16 +52,7 @@ import ForgotPassword from "./pages/student/ForgotPassword";
 import ResetPassword from "./pages/student/ResetPassword";
 
 import DirectorLogin from "./pages/director/DirectorLogin";
-
-// =====================================================
-// DIRECTOR
-// =====================================================
-
 import DirectorDashboard from "./pages/director/DirectorDashboard";
-
-// =====================================================
-// STUDENT
-// =====================================================
 
 import StudentDashboard from "./pages/student/StudentDashboard";
 import Issues from "./pages/student/Issues";
@@ -79,9 +63,8 @@ import Calendar from "./pages/student/Calendar";
 import CertificationHub from "./pages/student/CertificationHub";
 import CybersecurityAcademy from "./pages/student/CybersecurityAcademy";
 
-// =====================================================
-// ADMIN
-// =====================================================
+import AcademicsLearning from "./pages/student/AcademicsLearning";
+import AcademicsAI from "./pages/student/AcademicsAI";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import IssuesManagement from "./pages/admin/IssuesManagement";
@@ -91,15 +74,18 @@ import StudentManagement from "./pages/admin/StudentManagement";
 import AdminCalendar from "./pages/admin/AdminCalendar";
 import CertificationManagement from "./pages/admin/CertificationManagement";
 
-// =====================================================
-// AUTH CONTEXT
-// =====================================================
-
 import {
   useAuth,
   type CampusProfile,
   type CampusUserRole,
 } from "./contexts/AuthContext";
+
+import {
+  getStudentAcademicNotes,
+  downloadAcademicNote,
+  formatNoteSize,
+  type AcademicNote,
+} from "./lib/academicNotes";
 
 // =====================================================
 // HELPERS
@@ -167,7 +153,6 @@ function SessionStatePage({ message }: { message: string }) {
 
     try {
       await signOut();
-
       navigate("/login", { replace: true });
     } catch (error) {
       console.error("CampusFlow sign-out error:", error);
@@ -286,7 +271,7 @@ function ProfileBootstrap({ children }: { children: ReactNode }) {
           setRefreshError(
             error instanceof Error
               ? error.message
-              : "Unable to load your profile."
+              : "Unable to load your profile.",
           );
         }
       }
@@ -484,8 +469,7 @@ function HomeRedirect() {
 }
 
 // =====================================================
-// ACADEMICS WORKSPACE
-// Separate from PortalLayout
+// ACADEMICS NAVIGATION
 // =====================================================
 
 const academicsNavigation = [
@@ -494,52 +478,135 @@ const academicsNavigation = [
     path: "/student/academics",
     icon: Home,
     end: true,
+    group: "WORKSPACE",
   },
   {
-    label: "Notes",
+    label: "Notes Library",
     path: "/student/academics/notes",
     icon: NotebookPen,
-    end: false,
+    group: "LEARNING",
   },
   {
     label: "Assignments",
     path: "/student/academics/assignments",
     icon: ClipboardList,
-    end: false,
+    group: "LEARNING",
   },
   {
     label: "Timetable",
     path: "/student/academics/timetable",
     icon: CalendarDays,
-    end: false,
+    group: "LEARNING",
+  },
+  {
+    label: "Exam Preparation",
+    path: "/student/academics/exams",
+    icon: Target,
+    group: "LEARNING",
+  },
+  {
+    label: "Question Bank",
+    path: "/student/academics/question-bank",
+    icon: BookOpen,
+    group: "LEARNING",
+  },
+  {
+    label: "Attendance",
+    path: "/student/academics/attendance",
+    icon: CheckCircle2,
+    group: "LEARNING",
+  },
+  {
+    label: "AI Notes Summarizer",
+    path: "/student/academics/ai-notes",
+    icon: FileText,
+    group: "AI TOOLS",
+  },
+  {
+    label: "AI Quiz Generator",
+    path: "/student/academics/ai-quiz",
+    icon: Sparkles,
+    group: "AI TOOLS",
+  },
+  {
+    label: "AI Academic Assistant",
+    path: "/student/academics/assistant",
+    icon: GraduationCap,
+    group: "AI TOOLS",
+  },
+  {
+    label: "Study Planner",
+    path: "/student/academics/study-planner",
+    icon: Clock3,
+    group: "PERSONAL",
   },
 ];
 
+// =====================================================
+// ACADEMICS LAYOUT
+// =====================================================
+
 function AcademicsLayout() {
   const { profile } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
+
+  const currentPage =
+    academicsNavigation.find((item) =>
+      item.end
+        ? location.pathname === item.path
+        : location.pathname === item.path ||
+          location.pathname.startsWith(`${item.path}/`),
+    )?.label ?? "Academics";
+
+  const groupedNavigation = [
+    "WORKSPACE",
+    "LEARNING",
+    "AI TOOLS",
+    "PERSONAL",
+  ];
 
   return (
     <div className="min-h-screen bg-[#F5EFE7] text-[#35251E] dark:bg-[#151311] dark:text-[#F5EDE4]">
-      {/* TOP HEADER */}
+      {/* MOBILE OVERLAY */}
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close academics navigation"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-[2px] lg:hidden"
+        />
+      )}
 
-      <header className="sticky top-0 z-40 border-b border-[#E5D8C9] bg-[#FBF7F1]/95 backdrop-blur-xl dark:border-[#39302A] dark:bg-[#1C1916]/95">
-        <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+      {/* TOP HEADER */}
+      <header className="sticky top-0 z-50 border-b border-[#E5D8C9] bg-[#FBF7F1]/95 backdrop-blur-xl dark:border-[#39302A] dark:bg-[#1C1916]/95">
+        <div className="mx-auto flex h-[68px] max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            {/* MOBILE SIDEBAR BUTTON */}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open academics menu"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E8DCCE] bg-white text-[#76513C] transition hover:bg-[#F1E5D8] dark:border-[#42362D] dark:bg-[#29231E] dark:text-[#E9B991] lg:hidden"
+            >
+              <Menu size={19} />
+            </button>
+
             <Link
               to="/student/dashboard"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E8DCCE] bg-white text-[#76513C] transition hover:bg-[#F1E5D8] dark:border-[#42362D] dark:bg-[#29231E] dark:text-[#E9B991]"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E8DCCE] bg-white text-[#76513C] transition hover:bg-[#F1E5D8] dark:border-[#42362D] dark:bg-[#29231E] dark:text-[#E9B991]"
               title="Back to Student Portal"
             >
               <ArrowLeft size={18} />
             </Link>
 
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#492E25] text-[#F7E9D8]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#492E25] text-[#F7E9D8]">
                 <GraduationCap size={20} />
               </div>
 
-              <div>
-                <p className="text-[15px] font-bold tracking-tight">
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-bold tracking-tight">
                   CampusFlow
                 </p>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#A17C62]">
@@ -560,19 +627,159 @@ function AcademicsLayout() {
         </div>
       </header>
 
-      {/* CONTENT */}
+      <div className="mx-auto flex max-w-[1600px]">
+        {/* DESKTOP SIDEBAR */}
+        <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-[260px] shrink-0 overflow-y-auto border-r border-[#E5D8C9] bg-[#FBF7F1] px-4 py-6 dark:border-[#39302A] dark:bg-[#1C1916] lg:block">
+          <div className="mb-6 px-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#A47758]">
+              ACADEMIC WORKSPACE
+            </p>
+            <p className="mt-1 text-xs text-[#987F6C]">
+              {currentPage}
+            </p>
+          </div>
 
-      <main className="mx-auto min-h-[calc(100vh-100px)] max-w-7xl px-4 pb-32 pt-7 sm:px-6 lg:px-8">
-        <Outlet />
-      </main>
+          {groupedNavigation.map((group) => {
+            const items = academicsNavigation.filter(
+              (item) => item.group === group,
+            );
 
-      {/* FLOATING ACADEMICS NAVIGATION */}
+            return (
+              <div key={group} className="mb-6">
+                <p className="mb-2 px-3 text-[9px] font-bold tracking-[0.18em] text-[#AD9986]">
+                  {group}
+                </p>
+
+                <div className="space-y-1">
+                  {items.map((item) => {
+                    const Icon = item.icon;
+
+                    return (
+                      <NavLink
+                        key={item.path}
+                        to={item.path}
+                        end={item.end}
+                        className={({ isActive }) =>
+                          `flex items-center gap-3 rounded-xl px-3 py-3 text-xs font-semibold transition ${
+                            isActive
+                              ? "bg-[#EDE0D2] text-[#75452F] dark:bg-[#3B2D23] dark:text-[#E8AD83]"
+                              : "text-[#8F7B69] hover:bg-[#F0E6DC] hover:text-[#654331] dark:text-[#B2A092] dark:hover:bg-[#29231E]"
+                          }`
+                        }
+                      >
+                        <Icon size={17} />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="mt-8 rounded-2xl border border-[#E5D5C5] bg-[#F0E4D7] p-4 dark:border-[#49382C] dark:bg-[#2B231D]">
+            <Sparkles size={18} className="text-[#A76C47]" />
+            <p className="mt-3 text-xs font-bold">
+              Learn smarter
+            </p>
+            <p className="mt-1 text-[10px] leading-relaxed text-[#927E6D] dark:text-[#B2A092]">
+              Use AI learning tools grounded in your approved academic materials.
+            </p>
+          </div>
+        </aside>
+
+        {/* MOBILE SIDEBAR DRAWER */}
+        <aside
+          className={`fixed bottom-0 left-0 top-0 z-[70] w-[min(310px,85vw)] overflow-y-auto border-r border-[#E5D8C9] bg-[#FBF7F1] px-4 pb-8 pt-5 shadow-2xl transition-transform duration-300 dark:border-[#39302A] dark:bg-[#1C1916] lg:hidden ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+          aria-hidden={!sidebarOpen}
+        >
+          <div className="mb-7 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#492E25] text-[#F7E9D8]">
+                <GraduationCap size={21} />
+              </div>
+              <div>
+                <p className="text-sm font-bold">CampusFlow</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#A17C62]">
+                  Academics
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close academics menu"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5D8C9] text-[#76513C] dark:border-[#42362D] dark:text-[#E9B991]"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {groupedNavigation.map((group) => {
+            const items = academicsNavigation.filter(
+              (item) => item.group === group,
+            );
+
+            return (
+              <div key={group} className="mb-6">
+                <p className="mb-2 px-3 text-[9px] font-bold tracking-[0.18em] text-[#AD9986]">
+                  {group}
+                </p>
+
+                <div className="space-y-1">
+                  {items.map((item) => {
+                    const Icon = item.icon;
+
+                    return (
+                      <NavLink
+                        key={item.path}
+                        to={item.path}
+                        end={item.end}
+                        onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) =>
+                          `flex items-center gap-3 rounded-xl px-3 py-3 text-xs font-semibold transition ${
+                            isActive
+                              ? "bg-[#EDE0D2] text-[#75452F] dark:bg-[#3B2D23] dark:text-[#E8AD83]"
+                              : "text-[#8F7B69] hover:bg-[#F0E6DC] dark:text-[#B2A092] dark:hover:bg-[#29231E]"
+                          }`
+                        }
+                      >
+                        <Icon size={17} />
+                        <span>{item.label}</span>
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+
+          <Link
+            to="/student/dashboard"
+            onClick={() => setSidebarOpen(false)}
+            className="mt-4 flex items-center gap-3 rounded-xl border border-[#E5D8C9] px-3 py-3 text-xs font-semibold text-[#76513C] dark:border-[#42362D] dark:text-[#E9B991]"
+          >
+            <ArrowLeft size={17} />
+            Back to Student Portal
+          </Link>
+        </aside>
+
+        {/* MAIN CONTENT */}
+        <main className="min-h-[calc(100vh-68px)] min-w-0 flex-1 px-4 pb-28 pt-7 sm:px-6 lg:px-8">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* FLOATING DUNE BOTTOM NAVIGATION */}
       <nav
-        aria-label="Academics navigation"
-        className="fixed bottom-[calc(12px+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-40px)] max-w-[400px] -translate-x-1/2"
+        aria-label="Academics quick navigation"
+        className="fixed bottom-[calc(12px+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-32px)] max-w-[400px] -translate-x-1/2 lg:hidden"
       >
-        <div className="flex h-[68px] items-center justify-around gap-1 rounded-full border border-[#E6D9CC] bg-[#FFFDF9]/95 px-2 shadow-[0_8px_28px_rgba(66,44,36,0.18)] backdrop-blur-2xl dark:border-[#4A382C] dark:bg-[#211D19]/95">
-          {academicsNavigation.map((item) => {
+        <div className="flex h-[64px] items-center justify-around gap-1 rounded-full border border-[#E8DCCE] bg-[#FFFCF7]/95 px-2 shadow-[0_8px_28px_rgba(65,43,31,0.18)] backdrop-blur-2xl dark:border-[#49382C] dark:bg-[#29231E]/95">
+          {academicsNavigation.slice(0, 4).map((item) => {
             const Icon = item.icon;
 
             return (
@@ -580,22 +787,26 @@ function AcademicsLayout() {
                 key={item.path}
                 to={item.path}
                 end={item.end}
-                aria-label={item.label}
-                className="group flex h-full min-w-0 flex-1 items-center justify-center"
+                className={({ isActive }) =>
+                  `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 transition ${
+                    isActive
+                      ? "bg-[#EDE0D2] text-[#75452F] dark:bg-[#49382C] dark:text-[#E8AD83]"
+                      : "text-[#9A897B] hover:text-[#654331] dark:text-[#B2A092]"
+                  }`
+                }
               >
                 {({ isActive }) => (
-                  <div
-                    className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2 transition-all duration-200 ${
-                      isActive
-                        ? "-translate-y-1 bg-[#704632] text-[#FFF7ED] shadow-[0_5px_14px_rgba(112,70,50,0.28)] dark:bg-[#B77B55] dark:text-[#211711]"
-                        : "text-[#9A897B] hover:bg-[#F2E7DC] hover:text-[#654331] dark:text-[#B2A092] dark:hover:bg-[#382B23]"
-                    }`}
-                  >
-                    <Icon size={20} strokeWidth={isActive ? 2.4 : 1.8} />
-                    <span className="truncate text-[10px] font-semibold">
-                      {item.label}
+                  <>
+                    <Icon
+                      size={20}
+                      strokeWidth={isActive ? 2.4 : 1.8}
+                    />
+                    <span className="truncate text-[9px] font-bold">
+                      {item.label === "Notes Library"
+                        ? "Notes"
+                        : item.label}
                     </span>
-                  </div>
+                  </>
                 )}
               </NavLink>
             );
@@ -644,14 +855,14 @@ function AcademicsHome() {
   const academicCards = [
     {
       title: "Notes Library",
-      description: "Access your academic notes and learning materials.",
+      description: "Access approved notes and learning materials.",
       icon: NotebookPen,
       path: "/student/academics/notes",
       number: "01",
     },
     {
       title: "Assignments",
-      description: "Keep track of coursework and submissions.",
+      description: "Track coursework and submission deadlines.",
       icon: ClipboardList,
       path: "/student/academics/assignments",
       number: "02",
@@ -665,7 +876,7 @@ function AcademicsHome() {
     },
     {
       title: "Exam Preparation",
-      description: "Prepare using approved papers and question banks.",
+      description: "Prepare with approved papers and practice resources.",
       icon: Target,
       path: "/student/academics/exams",
       number: "04",
@@ -679,24 +890,33 @@ function AcademicsHome() {
     },
     {
       title: "Attendance",
-      description: "View your recorded attendance.",
+      description: "View your officially recorded attendance.",
       icon: CheckCircle2,
       path: "/student/academics/attendance",
       number: "06",
     },
+  ];
+
+  const aiTools = [
     {
-      title: "Study Planner",
-      description: "Plan your weekly study goals and revision sessions.",
-      icon: Clock3,
-      path: "/student/academics/study-planner",
-      number: "07",
+      title: "AI Notes Summarizer",
+      description: "Create summaries from approved academic notes.",
+      path: "/student/academics/ai-notes",
+    },
+    {
+      title: "AI Quiz Generator",
+      description: "Practise topics with generated learning quizzes.",
+      path: "/student/academics/ai-quiz",
+    },
+    {
+      title: "AI Academic Assistant",
+      description: "Ask questions using approved course materials.",
+      path: "/student/academics/assistant",
     },
   ];
 
   return (
     <div className="space-y-8">
-      {/* INTRO */}
-
       <section>
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#A47758]">
           YOUR LEARNING SPACE
@@ -712,7 +932,6 @@ function AcademicsHome() {
       </section>
 
       {/* WELCOME CARD */}
-
       <section className="relative overflow-hidden rounded-[28px] bg-[#422C24] p-6 text-[#F9EDE0] sm:p-9">
         <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border border-[#A87B5D]/30" />
         <div className="pointer-events-none absolute -right-4 -top-8 h-44 w-44 rounded-full border border-[#A87B5D]/30" />
@@ -734,20 +953,17 @@ function AcademicsHome() {
             organised in one place.
           </p>
 
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              to="/student/academics/notes"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#F2E4D4] px-5 py-3 text-xs font-bold text-[#422C24] transition hover:bg-white"
-            >
-              Explore notes
-              <ArrowRight size={15} />
-            </Link>
-          </div>
+          <Link
+            to="/student/academics/notes"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F2E4D4] px-5 py-3 text-xs font-bold text-[#422C24] transition hover:bg-white"
+          >
+            Explore notes
+            <ArrowRight size={15} />
+          </Link>
         </div>
       </section>
 
       {/* ACADEMIC PROFILE */}
-
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#E7DACC] bg-[#FCF8F2] p-4 dark:border-[#3B3029] dark:bg-[#211D19]">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#A08A77]">
@@ -777,25 +993,18 @@ function AcademicsHome() {
         </div>
       </section>
 
-      {/* MODULES */}
-
+      {/* LEARNING MODULES */}
       <section>
-        <div className="mb-5 flex items-end justify-between">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#A47758]">
-              LEARNING TOOLS
-            </p>
-            <h2 className="mt-1 text-xl font-bold">
-              Your academics
-            </h2>
-          </div>
-
-          <span className="text-xs text-[#9B8776]">
-            7 modules
-          </span>
+        <div className="mb-5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#A47758]">
+            LEARNING TOOLS
+          </p>
+          <h2 className="mt-1 text-xl font-bold">
+            Your academics
+          </h2>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {academicCards.map((item) => {
             const Icon = item.icon;
 
@@ -833,14 +1042,31 @@ function AcademicsHome() {
         </div>
       </section>
 
-      {/* AI TOOLS */}
+      {/* PERSONAL STUDY PLANNER */}
+      <Link
+        to="/student/academics/study-planner"
+        className="flex items-center justify-between gap-4 rounded-2xl border border-[#E5D5C5] bg-[#F0E4D7] p-5 transition hover:border-[#B68B6D] dark:border-[#49382C] dark:bg-[#2B231D]"
+      >
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A7255]">
+            PERSONAL PRODUCTIVITY
+          </p>
+          <h3 className="mt-1 text-base font-bold">
+            Personal Study Planner
+          </h3>
+          <p className="mt-1 text-xs text-[#927E6D] dark:text-[#B2A092]">
+            Organise your daily study goals and tasks.
+          </p>
+        </div>
+        <Clock3 size={23} className="shrink-0 text-[#A76C47]" />
+      </Link>
 
-      <section className="rounded-3xl border border-[#E4D5C6] bg-[#F0E4D7] p-6 dark:border-[#45352A] dark:bg-[#2B231D] sm:p-7">
-        <div className="flex items-center gap-3">
+      {/* AI TOOLS */}
+      <section>
+        <div className="mb-5 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#674434] text-[#F9EDE0]">
             <Sparkles size={21} />
           </div>
-
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-[#9A7255]">
               INTELLIGENT LEARNING
@@ -851,36 +1077,22 @@ function AcademicsHome() {
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          {[
-            {
-              name: "AI Notes Summarizer",
-              description: "Summarise teacher-approved notes with source references.",
-              path: "/student/academics/ai-notes-summarizer",
-            },
-            {
-              name: "AI Quiz Generator",
-              description: "Generate practice quizzes from approved learning material.",
-              path: "/student/academics/ai-quiz-generator",
-            },
-            {
-              name: "AI Academic Assistant",
-              description: "Get answers grounded in your assigned academic resources.",
-              path: "/student/academics/ai-assistant",
-            },
-          ].map((tool) => (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {aiTools.map((tool) => (
             <Link
               key={tool.path}
               to={tool.path}
-              className="rounded-xl border border-[#E1D0C0] bg-[#FCF8F2] p-4 transition hover:-translate-y-0.5 hover:border-[#B68B6D] hover:shadow-md dark:border-[#4A382C] dark:bg-[#211D19]"
+              className="rounded-2xl border border-[#E1D0C0] bg-[#FCF8F2] p-5 transition hover:border-[#B68B6D] hover:shadow-md dark:border-[#4A382C] dark:bg-[#211D19]"
             >
-              <Sparkles size={17} className="text-[#A76C47]" />
-              <p className="mt-3 text-sm font-semibold">{tool.name}</p>
-              <p className="mt-1 text-[10px] leading-relaxed text-[#9B8776]">
+              <Sparkles size={18} className="text-[#A76C47]" />
+              <h3 className="mt-3 text-sm font-bold">
+                {tool.title}
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[#9B8776] dark:text-[#B2A092]">
                 {tool.description}
               </p>
-              <p className="mt-3 text-[10px] font-bold text-[#985D3D] dark:text-[#E5B18A]">
-                Explore tool →
+              <p className="mt-4 text-xs font-bold text-[#985D3D] dark:text-[#E5B18A]">
+                Open tool →
               </p>
             </Link>
           ))}
@@ -895,118 +1107,240 @@ function AcademicsHome() {
 // =====================================================
 
 function AcademicsNotes() {
+  const [notes, setNotes] = useState<AcademicNote[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [downloading, setDownloading] = useState<string | null>(null);
+
+  async function loadNotes() {
+    setLoading(true);
+    setError("");
+
+    try {
+      const result = await getStudentAcademicNotes();
+      setNotes(result);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load your notes.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadNotes();
+  }, []);
+
+  async function handleDownload(note: AcademicNote) {
+    setDownloading(note.id);
+    setError("");
+
+    try {
+      await downloadAcademicNote(note);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to download this file.",
+      );
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  const filteredNotes = notes.filter((note) => {
+    const query = search.toLowerCase();
+
+    return (
+      note.title.toLowerCase().includes(query) ||
+      note.original_file_name.toLowerCase().includes(query) ||
+      note.academic_subjects?.subject_name
+        .toLowerCase()
+        .includes(query) ||
+      note.academic_subjects?.subject_code
+        .toLowerCase()
+        .includes(query)
+    );
+  });
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       <section>
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A47758]">
           LEARNING MATERIALS
         </p>
-        <h1 className="mt-2 text-3xl font-bold">Notes Library</h1>
-        <p className="mt-2 text-sm text-[#927E6D]">
-          Teacher-approved notes and academic resources.
-        </p>
-      </section>
 
-      <AcademicEmptyState
-        icon={NotebookPen}
-        title="Your notes will appear here"
-        description="Approved notes and learning materials assigned to your course will be available here."
-      />
-    </div>
-  );
-}
-
-// =====================================================
-// ASSIGNMENTS PAGE
-// =====================================================
-
-function AcademicsAssignments() {
-  return (
-    <div className="space-y-6">
-      <section>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A47758]">
-          COURSEWORK
-        </p>
-        <h1 className="mt-2 text-3xl font-bold">Assignments</h1>
-        <p className="mt-2 text-sm text-[#927E6D]">
-          Track your academic work and submission deadlines.
-        </p>
-      </section>
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {["All", "Pending", "Submitted"].map((item) => (
-          <div
-            key={item}
-            className="rounded-2xl border border-[#E6D9CC] bg-[#FCF8F2] p-4 text-center text-sm font-semibold dark:border-[#3B3029] dark:bg-[#211D19]"
-          >
-            {item}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-bold">Notes Library</h1>
+            <p className="mt-2 text-sm text-[#927E6D]">
+              Teacher-approved notes and academic resources.
+            </p>
           </div>
-        ))}
+
+          <button
+            type="button"
+            onClick={() => void loadNotes()}
+            disabled={loading}
+            className="flex h-10 items-center gap-2 rounded-xl border border-[#E4D5C7] bg-[#FCF8F2] px-4 text-xs font-semibold text-[#79543D] transition hover:bg-[#F0E4D7] disabled:opacity-50 dark:border-[#49382C] dark:bg-[#211D19] dark:text-[#E9B991]"
+          >
+            <RefreshCw
+              size={15}
+              className={loading ? "animate-spin" : ""}
+            />
+            Refresh
+          </button>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border border-[#E6D9CC] bg-[#FCF8F2] p-4 dark:border-[#3B3029] dark:bg-[#211D19]">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#A08A77]">
+            Published notes
+          </p>
+          <p className="mt-2 text-2xl font-bold">{notes.length}</p>
+        </div>
+
+        <div className="rounded-2xl border border-[#E6D9CC] bg-[#FCF8F2] p-4 dark:border-[#3B3029] dark:bg-[#211D19]">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#A08A77]">
+            Subjects covered
+          </p>
+          <p className="mt-2 text-2xl font-bold">
+            {new Set(notes.map((note) => note.subject_id)).size}
+          </p>
+        </div>
+
+        <div className="col-span-2 rounded-2xl border border-[#E6D9CC] bg-[#FCF8F2] p-4 dark:border-[#3B3029] dark:bg-[#211D19] sm:col-span-1">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-[#A08A77]">
+            Access
+          </p>
+          <p className="mt-2 text-sm font-bold text-[#8F5738] dark:text-[#E5B18A]">
+            Enrolled cohort
+          </p>
+        </div>
+      </section>
+
+      <div className="relative">
+        <Search
+          size={17}
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-[#A18B78]"
+        />
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Search notes or subjects..."
+          className="h-12 w-full rounded-xl border border-[#E4D5C7] bg-[#FCF8F2] pl-11 pr-4 text-sm outline-none transition focus:border-[#A47758] dark:border-[#49382C] dark:bg-[#211D19] dark:text-white"
+        />
       </div>
 
-      <AcademicEmptyState
-        icon={ClipboardList}
-        title="No assignments yet"
-        description="Assignments published by your assigned faculty will appear here."
-      />
-    </div>
-  );
-}
+      {error && (
+        <div className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
+          <AlertCircle size={18} className="mt-0.5 shrink-0" />
+          <p>{error}</p>
+        </div>
+      )}
 
-// =====================================================
-// TIMETABLE PAGE
-// =====================================================
+      {loading ? (
+        <div className="flex items-center justify-center gap-3 rounded-3xl border border-[#E6D9CC] bg-[#FCF8F2] py-16 text-sm text-[#927E6D] dark:border-[#3B3029] dark:bg-[#211D19]">
+          <LoaderCircle size={20} className="animate-spin" />
+          Loading your academic notes...
+        </div>
+      ) : filteredNotes.length === 0 ? (
+        <AcademicEmptyState
+          icon={NotebookPen}
+          title={
+            search
+              ? "No matching notes"
+              : notes.length === 0
+                ? "No notes published yet"
+                : "No matching notes"
+          }
+          description={
+            search
+              ? "Try another title, subject name or subject code."
+              : "Your faculty has not published any notes for your enrolled cohort yet. Published materials will appear here."
+          }
+        />
+      ) : (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold">
+              Available materials
+            </h2>
+            <span className="text-xs text-[#927E6D]">
+              {filteredNotes.length} files
+            </span>
+          </div>
 
-function AcademicsTimetable() {
-  return (
-    <div className="space-y-6">
-      <section>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A47758]">
-          CLASS SCHEDULE
-        </p>
-        <h1 className="mt-2 text-3xl font-bold">Timetable</h1>
-        <p className="mt-2 text-sm text-[#927E6D]">
-          Your weekly lectures and practical sessions.
-        </p>
-      </section>
+          {filteredNotes.map((note) => (
+            <article
+              key={note.id}
+              className="rounded-2xl border border-[#E6D9CC] bg-[#FCF8F2] p-4 transition hover:border-[#B68B6D] dark:border-[#3B3029] dark:bg-[#211D19] sm:p-5"
+            >
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#F0E2D3] text-[#925B3D] dark:bg-[#3B2D23] dark:text-[#E6B18C]">
+                  <FileText size={23} />
+                </div>
 
-      <AcademicEmptyState
-        icon={CalendarDays}
-        title="Timetable not published"
-        description="Your college timetable will appear here once it has been published."
-      />
-    </div>
-  );
-}
+                <div className="min-w-0 flex-1">
+                  <h3 className="break-words text-sm font-bold">
+                    {note.title}
+                  </h3>
 
-// =====================================================
-// OTHER ACADEMICS MODULES
-// =====================================================
+                  <p className="mt-1 text-xs font-medium text-[#A16E4D] dark:text-[#D6A47F]">
+                    {note.academic_subjects?.subject_name ||
+                      "Academic subject"}
+                  </p>
 
-function AcademicsModule({
-  title,
-  description,
-  icon,
-}: {
-  title: string;
-  description: string;
-  icon: typeof BookOpen;
-}) {
-  return (
-    <div className="space-y-6">
-      <section>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#A47758]">
-          ACADEMIC RESOURCES
-        </p>
-        <h1 className="mt-2 text-3xl font-bold">{title}</h1>
-        <p className="mt-2 text-sm text-[#927E6D]">{description}</p>
-      </section>
+                  {note.academic_subjects?.subject_code && (
+                    <p className="mt-1 text-[10px] text-[#A08A77]">
+                      {note.academic_subjects.subject_code}
+                    </p>
+                  )}
+                </div>
+              </div>
 
-      <AcademicEmptyState
-        icon={icon}
-        title={`${title} is being prepared`}
-        description="This module will be connected to your approved academic resources and records."
-      />
+              {note.description && (
+                <p className="mt-4 text-xs leading-relaxed text-[#927E6D] dark:text-[#B2A092]">
+                  {note.description}
+                </p>
+              )}
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#EDE2D7] pt-4 dark:border-[#3B3029]">
+                <div className="min-w-0">
+                  <p className="max-w-[220px] truncate text-[10px] text-[#927E6D]">
+                    {note.original_file_name}
+                  </p>
+                  <p className="mt-1 text-[10px] text-[#A08A77]">
+                    {formatNoteSize(note.file_size_bytes)}
+                    {" · "}
+                    {note.mime_type.split("/").pop()?.toUpperCase()}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handleDownload(note)}
+                  disabled={downloading === note.id}
+                  className="flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#492E25] px-4 text-xs font-semibold text-[#F7E9D8] transition hover:bg-[#654331] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {downloading === note.id ? (
+                    <LoaderCircle size={15} className="animate-spin" />
+                  ) : (
+                    <Download size={15} />
+                  )}
+                  {downloading === note.id ? "Preparing..." : "Download"}
+                </button>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
     </div>
   );
 }
@@ -1201,11 +1535,7 @@ function getAdminPageElement(path: string) {
 function AppRoutes() {
   return (
     <Routes>
-      {/* PUBLIC HOME */}
-
       <Route path="/" element={<HomeRedirect />} />
-
-      {/* PASSWORD RECOVERY */}
 
       <Route
         path="/forgot-password"
@@ -1217,17 +1547,14 @@ function AppRoutes() {
         element={<ResetPassword />}
       />
 
-      {/* REGISTRATION */}
-
       <Route
         path="/register"
         element={<Register />}
       />
 
-      {/* LOGIN */}
-
       <Route element={<PublicOnly />}>
         <Route path="/login" element={<Login />} />
+
         <Route
           path="/director/login"
           element={<DirectorLogin />}
@@ -1235,7 +1562,6 @@ function AppRoutes() {
       </Route>
 
       {/* DIRECTOR */}
-
       <Route element={<DirectorProtectedRoute />}>
         <Route path="/director" element={<Outlet />}>
           <Route
@@ -1250,11 +1576,9 @@ function AppRoutes() {
         </Route>
       </Route>
 
-      {/* STUDENT AUTHENTICATION */}
-
+      {/* STUDENT */}
       <Route element={<ProtectedRoute role="student" />}>
-        {/* INDEPENDENT ACADEMICS WORKSPACE */}
-
+        {/* ACADEMICS WORKSPACE */}
         <Route
           path="/student/academics"
           element={<AcademicsLayout />}
@@ -1268,91 +1592,51 @@ function AppRoutes() {
 
           <Route
             path="assignments"
-            element={<AcademicsAssignments />}
+            element={<AcademicsLearning module="assignments" />}
           />
 
           <Route
             path="timetable"
-            element={<AcademicsTimetable />}
+            element={<AcademicsLearning module="timetable" />}
           />
 
           <Route
             path="exams"
-            element={
-              <AcademicsModule
-                title="Exam Preparation"
-                description="Previous-year papers, model papers and approved practice resources."
-                icon={Target}
-              />
-            }
+            element={<AcademicsLearning module="exams" />}
           />
 
           <Route
             path="question-bank"
-            element={
-              <AcademicsModule
-                title="Question Bank"
-                description="Explore approved and source-attributed academic questions."
-                icon={BookOpen}
-              />
-            }
+            element={<AcademicsLearning module="question-bank" />}
           />
 
           <Route
             path="attendance"
-            element={
-              <AcademicsModule
-                title="Attendance Tracker"
-                description="View attendance records published by your college."
-                icon={CheckCircle2}
-              />
-            }
+            element={<AcademicsLearning module="attendance" />}
+          />
+
+          <Route
+            path="ai-notes"
+            element={<AcademicsAI mode="summarize" />}
+          />
+
+          <Route
+            path="ai-quiz"
+            element={<AcademicsAI mode="quiz" />}
+          />
+
+          <Route
+            path="assistant"
+            element={<AcademicsAI mode="assistant" />}
           />
 
           <Route
             path="study-planner"
-            element={
-              <AcademicsModule
-                title="Study Planner"
-                description="Organise your personal study goals and tasks."
-                icon={Clock3}
-              />
-            }
-          />
-          <Route
-            path="ai-notes-summarizer"
-            element={
-              <AcademicsModule
-                title="AI Notes Summarizer"
-                description="Summarise teacher-approved notes and PDFs with references to the original learning material."
-                icon={Sparkles}
-              />
-            }
-          />
-          <Route
-            path="ai-quiz-generator"
-            element={
-              <AcademicsModule
-                title="AI Quiz Generator"
-                description="Create topic-based practice quizzes from approved academic content. Generated practice questions are kept separate from official examination questions."
-                icon={Target}
-              />
-            }
-          />
-          <Route
-            path="ai-assistant"
-            element={
-              <AcademicsModule
-                title="AI Academic Assistant"
-                description="Get answers grounded only in teacher-approved notes, FAQs, assignment instructions and course materials, with source references."
-                icon={Sparkles}
-              />
-            }
+            element={<AcademicsLearning module="study-planner" />}
           />
         </Route>
 
         {/* EXISTING STUDENT PORTAL */}
-
         <Route
           path="/student"
           element={<PortalLayout role="student" />}
@@ -1395,7 +1679,6 @@ function AppRoutes() {
       </Route>
 
       {/* ADMIN */}
-
       <Route element={<ProtectedRoute role="admin" />}>
         <Route
           path="/admin"
@@ -1444,7 +1727,6 @@ function AppRoutes() {
       </Route>
 
       {/* UNKNOWN ROUTES */}
-
       <Route
         path="*"
         element={<Navigate to="/" replace />}
