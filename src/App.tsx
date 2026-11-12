@@ -1,4 +1,4 @@
-import {
+﻿import {
   useEffect,
   useState,
   type ReactNode,
@@ -73,6 +73,7 @@ import CareerManagement from "./pages/admin/CareerManagement";
 import StudentManagement from "./pages/admin/StudentManagement";
 import AdminCalendar from "./pages/admin/AdminCalendar";
 import CertificationManagement from "./pages/admin/CertificationManagement";
+import AcademicManagement from "./pages/admin/AcademicManagement";
 
 import {
   useAuth,
@@ -517,21 +518,9 @@ const academicsNavigation = [
     group: "LEARNING",
   },
   {
-    label: "AI Notes Summarizer",
-    path: "/student/academics/ai-notes",
-    icon: FileText,
-    group: "AI TOOLS",
-  },
-  {
     label: "AI Quiz Generator",
     path: "/student/academics/ai-quiz",
     icon: Sparkles,
-    group: "AI TOOLS",
-  },
-  {
-    label: "AI Academic Assistant",
-    path: "/student/academics/assistant",
-    icon: GraduationCap,
     group: "AI TOOLS",
   },
   {
@@ -1092,7 +1081,7 @@ function AcademicsHome() {
                 {tool.description}
               </p>
               <p className="mt-4 text-xs font-bold text-[#985D3D] dark:text-[#E5B18A]">
-                Open tool →
+                Open tool â†’
               </p>
             </Link>
           ))}
@@ -1318,7 +1307,7 @@ function AcademicsNotes() {
                   </p>
                   <p className="mt-1 text-[10px] text-[#A08A77]">
                     {formatNoteSize(note.file_size_bytes)}
-                    {" · "}
+                    {" Â· "}
                     {note.mime_type.split("/").pop()?.toUpperCase()}
                   </p>
                 </div>
@@ -1399,6 +1388,11 @@ const studentPages = [
 // =====================================================
 
 const adminPages = [
+  {
+    path: "academics",
+    title: "Academic Management",
+    description: "Manage programmes, sessions, semesters, cohorts, subjects, faculty assignments and student enrolments.",
+  },
   {
     path: "users",
     title: "User Management",
@@ -1505,6 +1499,8 @@ function getStudentPageElement(path: string) {
 
 function getAdminPageElement(path: string) {
   switch (path) {
+    case "academics":
+      return <AcademicManagement />;
     case "users":
       return <StudentManagement />;
 
@@ -1616,18 +1612,8 @@ function AppRoutes() {
           />
 
           <Route
-            path="ai-notes"
-            element={<AcademicsAI mode="summarize" />}
-          />
-
-          <Route
             path="ai-quiz"
-            element={<AcademicsAI mode="quiz" />}
-          />
-
-          <Route
-            path="assistant"
-            element={<AcademicsAI mode="assistant" />}
+            element={<AcademicsAI />}
           />
 
           <Route
@@ -1748,3 +1734,5 @@ function App() {
 }
 
 export default App;
+
+

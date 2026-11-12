@@ -92,6 +92,12 @@ const adminNavigation: NavigationGroup[] = [
     ],
   },
   {
+    label: "ACADEMICS",
+    items: [
+      { label: "Academic Management", path: "/admin/academics", icon: BookOpen },
+    ],
+  },
+  {
     label: "MANAGEMENT",
     items: [
       { label: "Career Hub Management", path: "/admin/career", icon: BriefcaseBusiness },
@@ -112,7 +118,17 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const { user, profile } = useAuth();
   const isAdmin = role === "admin";
-  const navigation = isAdmin ? adminNavigation : studentNavigation;
+  const isCentralAdmin =
+    isAdmin &&
+    profile?.role === "admin" &&
+    profile?.is_primary_admin === true &&
+    profile?.account_status === "active";
+
+  const navigation = isAdmin
+    ? adminNavigation.filter(
+        (group) => group.label !== "ACADEMICS" || isCentralAdmin,
+      )
+    : studentNavigation;
 
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);

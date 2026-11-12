@@ -24,11 +24,11 @@ export type AcademicAssignment = {
 
 export type TimetableEntry = {
   id: string;
-  weekday: number;
-  starts_at: string;
-  ends_at: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
   room: string | null;
-  session_type: string;
+  faculty_name: string | null;
   academic_subjects?: {
     subject_name: string;
     subject_code: string;
@@ -40,10 +40,10 @@ export type ExamResource = {
   title: string;
   resource_type: string;
   exam_year: number | null;
-  source_name: string;
-  source_reference: string | null;
   file_path: string | null;
   description: string | null;
+  source_name: string;
+  source_reference: string | null;
   academic_subjects?: {
     subject_name: string;
     subject_code: string;
@@ -116,7 +116,10 @@ export async function submitAssignment(
   answerText: string,
 ): Promise<void> {
   const { data } = await supabase.auth.getUser();
-  if (!data.user) throw new Error("Please sign in again.");
+
+  if (!data.user) {
+    throw new Error("Please sign in again.");
+  }
 
   const { error } = await supabase
     .from("academic_assignment_submissions")
@@ -138,12 +141,12 @@ export async function getTimetable(): Promise<TimetableEntry[]> {
   const { data, error } = await supabase
     .from("academic_timetable_entries")
     .select(`
-      id,weekday,starts_at,ends_at,room,session_type,
+      id,day_of_week,start_time,end_time,room,faculty_name,
       academic_subjects(subject_name,subject_code)
     `)
     .eq("status", "published")
-    .order("weekday")
-    .order("starts_at");
+    .order("day_of_week")
+    .order("start_time");
 
   throwIfError(error);
   return (data ?? []) as unknown as TimetableEntry[];
@@ -153,15 +156,19 @@ export async function getExamResources(): Promise<ExamResource[]> {
   const { data, error } = await supabase
     .from("academic_exam_resources")
     .select(`
-      id,title,resource_type,exam_year,source_name,source_reference,
-      file_path,description,
+      id,title,resource_type,exam_year,file_path,description,
       academic_subjects(subject_name,subject_code)
     `)
     .eq("status", "published")
     .order("exam_year", { ascending: false });
 
   throwIfError(error);
-  return (data ?? []) as unknown as ExamResource[];
+
+  return (data ?? []).map((item) => ({
+    ...item,
+    source_name: "Source details not provided",
+    source_reference: null,
+  })) as unknown as ExamResource[];
 }
 
 export async function getQuestions(): Promise<AcademicQuestion[]> {
@@ -169,27 +176,41 @@ export async function getQuestions(): Promise<AcademicQuestion[]> {
     .from("academic_questions")
     .select(`
       id,question_text,question_type,options,correct_answer,explanation,
-      topic,difficulty,source_name,source_reference,marks,
+      difficulty,source_type,source_reference,
       academic_subjects(subject_name,subject_code)
     `)
     .eq("status", "published")
     .order("created_at", { ascending: false });
 
   throwIfError(error);
-  return (data ?? []) as unknown as AcademicQuestion[];
+
+  return (data ?? []).map((item) => ({
+    ...item,
+    options: Array.isArray(item.options)
+      ? item.options as string[]
+      : null,
+    topic: null,
+    marks: null,
+    source_name: item.source_type,
+  })) as unknown as AcademicQuestion[];
 }
 
 export async function getAttendance(): Promise<AttendanceRecord[]> {
   const { data, error } = await supabase
     .from("academic_attendance")
     .select(`
-      id,class_date,attendance_status,remarks,subject_id,
+      id,session_date,status,remarks,subject_id,
       academic_subjects(subject_name,subject_code)
     `)
-    .order("class_date", { ascending: false });
+    .order("session_date", { ascending: false });
 
   throwIfError(error);
-  return (data ?? []) as unknown as AttendanceRecord[];
+
+  return (data ?? []).map((item) => ({
+    ...item,
+    class_date: item.session_date,
+    attendance_status: item.status,
+  })) as unknown as AttendanceRecord[];
 }
 
 export async function getStudyTasks(): Promise<StudyTask[]> {
@@ -209,7 +230,10 @@ export async function createStudyTask(input: {
   estimated_minutes?: number;
 }): Promise<void> {
   const { data } = await supabase.auth.getUser();
-  if (!data.user) throw new Error("Please sign in again.");
+
+  if (!data.user) {
+    throw new Error("Please sign in again.");
+  }
 
   const { error } = await supabase
     .from("academic_study_tasks")
@@ -259,10 +283,13 @@ export async function downloadAcademicResource(path: string): Promise<void> {
 
   const url = URL.createObjectURL(data);
   const anchor = document.createElement("a");
+
   anchor.href = url;
   anchor.download = path.split("/").pop() || "academic-resource";
+
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
+
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
