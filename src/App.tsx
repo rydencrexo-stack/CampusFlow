@@ -906,19 +906,52 @@ function AcademicsHome() {
 
   return (
     <div className="space-y-8">
-      <section>
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#A47758]">
-          YOUR LEARNING SPACE
-        </p>
+      {/* ACADEMICS HEADER */}
+<section>
+  <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#986B49] dark:text-[#D0A47D]">
+    YOUR LEARNING SPACE
+  </p>
 
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-          Academics<span className="text-[#A96540]">.</span>
-        </h1>
+  <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#49382B] dark:text-[#F0E3D4] sm:text-4xl">
+    Academics<span className="text-[#A96540]">.</span>
+  </h1>
 
-        <p className="mt-2 text-sm text-[#8E7969] dark:text-[#B2A092]">
-          Everything you need to stay ahead in your academic journey.
-        </p>
-      </section>
+  <p className="mt-2 text-sm text-[#765F4B] dark:text-[#BDA991]">
+    Everything you need to stay ahead in your academic journey.
+  </p>
+</section>
+
+{/* WELCOME CARD */}
+<section className="relative overflow-hidden rounded-[28px] border border-[#6C4937]/20 bg-[#422C24] p-6 text-[#F9EDE0] shadow-sm sm:p-9">
+  <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border border-[#A87B5D]/30" />
+  <div className="pointer-events-none absolute -right-4 -top-8 h-44 w-44 rounded-full border border-[#A87B5D]/30" />
+
+  <div className="relative z-10 max-w-2xl">
+    <span className="inline-flex items-center gap-2 rounded-full border border-[#B48A6C]/40 bg-[#674535]/60 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#F0D2B5]">
+      <Sparkles size={12} />
+      Your academic workspace
+    </span>
+
+    <h2 className="mt-5 text-2xl font-bold leading-tight text-[#FFF7ED] sm:text-3xl">
+      Keep learning.
+      <br />
+      Keep moving forward.
+    </h2>
+
+    <p className="mt-3 max-w-md text-sm leading-relaxed text-[#E0CBB7]">
+      Your notes, coursework, learning resources and academic tools,
+      organised in one place.
+    </p>
+
+    <Link
+      to="/student/academics/notes"
+      className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8B99A] bg-[#F2E4D4] px-5 py-3 text-xs font-bold text-[#422C24] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FFF8EF] hover:shadow-md"
+    >
+      Explore notes
+      <ArrowRight size={15} />
+    </Link>
+  </div>
+</section>
 
       {/* WELCOME CARD */}
       <section className="relative overflow-hidden rounded-[28px] bg-[#422C24] p-6 text-[#F9EDE0] sm:p-9">

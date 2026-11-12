@@ -64,19 +64,19 @@ const statusLabels: Record<IssueStatus, string> = {
 
 const statusStyles: Record<IssueStatus, string> = {
   submitted:
-    "border-blue-400/20 bg-blue-500/10 text-blue-300",
+    "border-[#9CB6C9] bg-[#EAF0F3] text-[#496477] dark:border-[#40596B] dark:bg-[#24333D] dark:text-[#B9D0DF]",
 
   "under-review":
-    "border-amber-400/20 bg-amber-500/10 text-amber-300",
+    "border-[#D8BD91] bg-[#F6EBD8] text-[#8A6534] dark:border-[#665033] dark:bg-[#342819] dark:text-[#E0BE87]",
 
   "in-progress":
-    "border-violet-400/20 bg-violet-500/10 text-violet-300",
+    "border-[#C5B2CF] bg-[#F0EAF3] text-[#765C85] dark:border-[#584665] dark:bg-[#302538] dark:text-[#D0B9DE]",
 
   resolved:
-    "border-emerald-400/20 bg-emerald-500/10 text-emerald-300",
+    "border-[#A8C7B1] bg-[#EAF2EB] text-[#4D7659] dark:border-[#3F6349] dark:bg-[#223328] dark:text-[#B6D5BE]",
 
   rejected:
-    "border-red-400/20 bg-red-500/10 text-red-300",
+    "border-[#D9B0A8] bg-[#F7EAE7] text-[#99584D] dark:border-[#694039] dark:bg-[#35211E] dark:text-[#E0B5AC]",
 };
 
 const initialForm = {
@@ -89,13 +89,13 @@ const initialForm = {
 };
 
 const panelClass =
-  "rounded-2xl border border-[#292929] bg-[#151515]";
+  "rounded-2xl border border-[#E7D8C7] bg-[#F8F1E8] dark:border-[#44372C] dark:bg-[#211B16]";
 
 const inputClass =
-  "min-h-11 w-full rounded-xl border border-[#353535] bg-[#101010] px-3 text-sm text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10";
+  "min-h-11 w-full rounded-xl border border-[#DFCEBA] bg-[#FFFCF8] px-3 text-sm text-[#49382B] outline-none transition placeholder:text-[#A58E77] focus:border-[#A47A50] focus:ring-4 focus:ring-[#A47A50]/10 dark:border-[#554333] dark:bg-[#191510] dark:text-[#F0E3D4] dark:placeholder:text-[#927D67]";
 
 const labelClass =
-  "mb-1.5 block text-xs font-semibold text-slate-300";
+  "mb-1.5 block text-xs font-semibold text-[#765F4B] dark:text-[#C7B39C]";
 
 // =====================================================
 // HELPERS
@@ -153,7 +153,7 @@ function IssueCard({
   issue: CampusIssue;
 }) {
   return (
-    <article className="rounded-2xl border border-[#292929] bg-[#151515] p-4 transition duration-200 hover:border-[#414141] sm:p-5">
+    <article className="rounded-2xl border border-[#E7D8C7] bg-[#F8F1E8] p-4 transition duration-200 hover:border-[#CDB79F] dark:border-[#44372C] dark:bg-[#211B16] dark:hover:border-[#66513C] sm:p-5">
 
       {/* Card heading */}
 
@@ -163,16 +163,16 @@ function IssueCard({
           {/* Metadata */}
 
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#9A8068] dark:text-[#A9947C]">
               {issue.id.slice(0, 8)}
             </span>
 
-            <span className="rounded-md border border-[#353535] bg-[#202020] px-2 py-1 text-[10px] font-medium capitalize text-slate-300">
+            <span className="rounded-md border border-[#E2D4C4] bg-[#F0E5D8] px-2 py-1 text-[10px] font-medium capitalize text-[#765F4B] dark:border-[#554333] dark:bg-[#30271F] dark:text-[#C7B39C]">
               {issue.type}
             </span>
 
             {issue.isConfidential && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-violet-400/20 bg-violet-500/10 px-2 py-1 text-[10px] font-semibold text-violet-300">
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#C5B2CF] bg-[#F0EAF3] px-2 py-1 text-[10px] font-semibold text-[#765C85] dark:border-[#584665] dark:bg-[#302538] dark:text-[#D0B9DE]">
                 <ShieldCheck size={11} />
                 Confidential
               </span>
@@ -181,13 +181,13 @@ function IssueCard({
 
           {/* Title */}
 
-          <h3 className="break-words text-sm font-bold leading-relaxed text-white">
+          <h3 className="break-words text-sm font-bold leading-relaxed text-[#49382B] dark:text-[#F0E3D4]">
             {issue.title}
           </h3>
 
           {/* Description */}
 
-          <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-6 text-slate-400">
+          <p className="mt-2 whitespace-pre-wrap break-words text-xs leading-6 text-[#806A55] dark:text-[#BDA991]">
             {issue.description}
           </p>
         </div>
@@ -197,7 +197,7 @@ function IssueCard({
 
       {/* Issue metadata */}
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#292929] pt-3 text-[10px] text-slate-500">
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#E7D8C7] pt-3 text-[10px] text-[#92785F] dark:border-[#44372C] dark:text-[#A9947C]">
         <span className="flex items-center gap-1.5">
           <FileText size={13} />
           {issue.category}
@@ -217,9 +217,9 @@ function IssueCard({
       {/* Administration response */}
 
       {issue.adminResponse && (
-        <div className="mt-4 rounded-xl border border-blue-400/20 bg-blue-500/[0.07] p-4">
+        <div className="mt-4 rounded-xl border border-[#E4D2BD] bg-[#F4E9DC] p-4 dark:border-[#44372C] dark:bg-[#211B16]">
 
-          <div className="flex items-center gap-2 text-blue-300">
+          <div className="flex items-center gap-2 text-[#A47A50] dark:text-[#C5A078]">
             <ShieldCheck size={16} />
 
             <span className="text-xs font-semibold">
@@ -227,12 +227,12 @@ function IssueCard({
             </span>
           </div>
 
-          <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+          <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#765F4B] dark:text-[#D4C4B1]">
             {issue.adminResponse}
           </p>
 
           {issue.respondedAt && (
-            <p className="mt-3 border-t border-blue-400/10 pt-2 text-[10px] text-slate-500">
+            <p className="mt-3 border-t border-[#E4D2BD] pt-2 text-[10px] text-[#92785F] dark:border-[#44372C] dark:text-[#A9947C]">
               Updated {formatDate(issue.respondedAt)}
             </p>
           )}
@@ -429,17 +429,17 @@ export default function Issues() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-400">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#A47A50] dark:text-[#C5A078]">
             <MessageSquare size={15} />
 
             Campus support
           </div>
 
-          <h1 className="mt-2 text-xl font-bold tracking-tight text-white sm:text-2xl">
+          <h1 className="mt-2 text-xl font-bold tracking-tight text-[#49382B] dark:text-[#F0E3D4] sm:text-2xl">
             Issues & Feedback
           </h1>
 
-          <p className="mt-1 text-xs leading-relaxed text-slate-400 sm:text-sm">
+          <p className="mt-1 text-xs leading-relaxed text-[#92785F] dark:text-[#B7A18A] sm:text-sm">
             Report campus problems, share suggestions and track
             administration responses.
           </p>
@@ -452,7 +452,7 @@ export default function Issues() {
             setError("");
             setSuccess("");
           }}
-          className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500 active:scale-[0.98]"
+          className="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-[#72543B] bg-[#72543B] px-4 text-sm font-semibold text-[#FFF8EF] shadow-sm transition hover:bg-[#5E4430] active:scale-[0.98] dark:border-[#B18C68] dark:bg-[#A17B57] dark:text-[#17110C] dark:hover:bg-[#B18C68]"
         >
           <Plus size={17} />
 
@@ -469,7 +469,7 @@ export default function Issues() {
         {/* Total */}
 
         <div className={`${panelClass} p-3 sm:p-4`}>
-          <div className="flex items-center gap-2 text-slate-400">
+          <div className="flex items-center gap-2 text-[#92785F] dark:text-[#B7A18A]">
             <FileText size={16} />
 
             <span className="text-[10px] font-medium sm:text-xs">
@@ -477,7 +477,7 @@ export default function Issues() {
             </span>
           </div>
 
-          <p className="mt-3 text-xl font-bold tabular-nums text-white sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tabular-nums text-[#49382B] dark:text-[#F0E3D4] sm:text-2xl">
             {statistics.total}
           </p>
         </div>
@@ -485,7 +485,7 @@ export default function Issues() {
         {/* Open */}
 
         <div className={`${panelClass} p-3 sm:p-4`}>
-          <div className="flex items-center gap-2 text-amber-400">
+          <div className="flex items-center gap-2 text-[#9A713C] dark:text-[#D8B477]">
             <Clock3 size={16} />
 
             <span className="text-[10px] font-medium sm:text-xs">
@@ -493,7 +493,7 @@ export default function Issues() {
             </span>
           </div>
 
-          <p className="mt-3 text-xl font-bold tabular-nums text-white sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tabular-nums text-[#49382B] dark:text-[#F0E3D4] sm:text-2xl">
             {statistics.open}
           </p>
         </div>
@@ -501,7 +501,7 @@ export default function Issues() {
         {/* Resolved */}
 
         <div className={`${panelClass} p-3 sm:p-4`}>
-          <div className="flex items-center gap-2 text-emerald-400">
+          <div className="flex items-center gap-2 text-[#4D7659] dark:text-[#B6D5BE]">
             <CheckCircle2 size={16} />
 
             <span className="text-[10px] font-medium sm:text-xs">
@@ -509,7 +509,7 @@ export default function Issues() {
             </span>
           </div>
 
-          <p className="mt-3 text-xl font-bold tabular-nums text-white sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tabular-nums text-[#49382B] dark:text-[#F0E3D4] sm:text-2xl">
             {statistics.resolved}
           </p>
         </div>
@@ -519,13 +519,13 @@ export default function Issues() {
           PRIVACY INFORMATION
       ============================================= */}
 
-      <div className="flex items-start gap-3 rounded-xl border border-blue-400/20 bg-blue-500/[0.07] p-4">
+      <div className="flex items-start gap-3 rounded-xl border border-[#E4D2BD] bg-[#F4E9DC] p-4 dark:border-[#44372C] dark:bg-[#211B16]">
         <ShieldCheck
           size={18}
-          className="mt-0.5 shrink-0 text-blue-300"
+          className="mt-0.5 shrink-0 text-[#A47A50] dark:text-[#C5A078]"
         />
 
-        <p className="text-xs leading-relaxed text-slate-300">
+        <p className="text-xs leading-relaxed text-[#765F4B] dark:text-[#C7B39C]">
           Your submissions are associated with your student
           account. You can view your own submissions and
           administration responses here.
@@ -539,7 +539,7 @@ export default function Issues() {
       {success && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-4 text-xs leading-relaxed text-emerald-300"
+          className="flex items-start gap-2 rounded-xl border border-[#A8C7B1] bg-[#EAF2EB] p-4 text-xs leading-relaxed text-[#4D7659] dark:border-[#3F6349] dark:bg-[#223328] dark:text-[#B6D5BE]"
         >
           <CheckCircle2
             size={16}
@@ -555,18 +555,18 @@ export default function Issues() {
       ============================================= */}
 
       {showForm && (
-        <section className="overflow-hidden rounded-2xl border border-[#303030] bg-[#151515]">
+        <section className="overflow-hidden rounded-2xl border border-[#E7D8C7] bg-[#F8F1E8] dark:border-[#44372C] dark:bg-[#211B16]">
 
           {/* Form heading */}
 
-          <div className="flex items-center justify-between border-b border-[#292929] px-4 py-4 sm:px-5">
+          <div className="flex items-center justify-between border-b border-[#E7D8C7] px-4 py-4 sm:px-5 dark:border-[#44372C]">
 
             <div>
-              <h2 className="text-sm font-bold text-white">
+              <h2 className="text-sm font-bold text-[#49382B] dark:text-[#F0E3D4]">
                 Submit a new issue
               </h2>
 
-              <p className="mt-1 text-[10px] text-slate-400">
+              <p className="mt-1 text-[10px] text-[#92785F] dark:text-[#B7A18A]">
                 Provide accurate details so the administration can help.
               </p>
             </div>
@@ -578,7 +578,7 @@ export default function Issues() {
                 setError("");
               }}
               aria-label="Close submission form"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition hover:bg-[#252525] hover:text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-[#92785F] transition hover:bg-[#EFE3D5] hover:text-[#49382B] dark:text-[#B7A18A] dark:hover:bg-[#30271F] dark:hover:text-white"
             >
               <X size={19} />
             </button>
@@ -594,7 +594,7 @@ export default function Issues() {
             {/* Submission type */}
 
             <fieldset>
-              <legend className="mb-2 text-xs font-semibold text-slate-300">
+              <legend className="mb-2 text-xs font-semibold text-[#765F4B] dark:text-[#C7B39C]">
                 Submission type
               </legend>
 
@@ -612,8 +612,8 @@ export default function Issues() {
                     onClick={() => updateField("type", type)}
                     className={`min-h-11 rounded-xl border px-2 text-xs font-semibold capitalize transition ${
                       form.type === type
-                        ? "border-blue-500/50 bg-blue-500/10 text-blue-300"
-                        : "border-[#353535] bg-[#101010] text-slate-400 hover:border-blue-500/40 hover:text-white"
+                        ? "border-[#A47A50] bg-[#EFE2D2] text-[#72543B] dark:border-[#B18C68] dark:bg-[#382A1E] dark:text-[#E0C19C]"
+                        : "border-[#DFCEBA] bg-[#FFFCF8] text-[#92785F] hover:border-[#B18C68] hover:text-[#49382B] dark:border-[#554333] dark:bg-[#191510] dark:text-[#B7A18A] dark:hover:text-[#F0E3D4]"
                     }`}
                   >
                     {type}
@@ -645,7 +645,7 @@ export default function Issues() {
                     <option
                       key={category}
                       value={category}
-                      className="bg-[#171717] text-white"
+                      className="bg-[#FFFCF8] text-[#49382B] dark:bg-[#191510] dark:text-[#F0E3D4]"
                     >
                       {category}
                     </option>
@@ -676,8 +676,8 @@ export default function Issues() {
             <section
               className="rounded-xl border p-3 sm:p-4"
               style={{
-                backgroundColor: "#21182b",
-                borderColor: "#8056a8",
+                backgroundColor: "#F0E7DD",
+                borderColor: "#D8C4AE",
               }}
             >
               <label className="flex cursor-pointer items-start gap-3">
@@ -698,11 +698,11 @@ export default function Issues() {
 
                   <span
                     className="flex flex-wrap items-center gap-2 text-xs font-semibold"
-                    style={{ color: "#f5edff" }}
+                    style={{ color: "#49382B" }}
                   >
                     <ShieldCheck
                       size={15}
-                      style={{ color: "#c4a1ff" }}
+                      style={{ color: "#A47A50" }}
                     />
 
                     Submit confidentially
@@ -711,8 +711,8 @@ export default function Issues() {
                       <span
                         className="rounded-full px-2 py-0.5 text-[9px] font-semibold"
                         style={{
-                          backgroundColor: "#493366",
-                          color: "#ead9ff",
+                          backgroundColor: "#E3D2BE",
+                          color: "#72543B",
                         }}
                       >
                         Enabled
@@ -722,7 +722,7 @@ export default function Issues() {
 
                   <span
                     className="mt-1 block text-[11px] leading-relaxed"
-                    style={{ color: "#d8c9e8" }}
+                    style={{ color: "#806A55" }}
                   >
                     Your name will be hidden in the normal
                     admin issue queue and shown as
@@ -735,13 +735,13 @@ export default function Issues() {
                 <div
                   className="mt-3 rounded-lg border p-3"
                   style={{
-                    backgroundColor: "#30223e",
-                    borderColor: "#604477",
+                    backgroundColor: "#E8DCCF",
+                    borderColor: "#D1BDA7",
                   }}
                 >
                   <p
                     className="text-[10px] leading-relaxed"
-                    style={{ color: "#eadcff" }}
+                    style={{ color: "#72543B" }}
                   >
                     Your identity remains linked to this report.
                     The primary Central Admin may access it when
@@ -773,7 +773,7 @@ export default function Issues() {
                 className={inputClass}
               />
 
-              <p className="mt-1 text-right text-[10px] text-slate-500">
+              <p className="mt-1 text-right text-[10px] text-[#9A8068] dark:text-[#A9947C]">
                 {form.title.length}/120
               </p>
             </label>
@@ -795,10 +795,10 @@ export default function Issues() {
                 maxLength={3000}
                 rows={5}
                 required
-                className="w-full resize-y rounded-xl border border-[#353535] bg-[#101010] px-3 py-3 text-sm leading-relaxed text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                className="w-full resize-y rounded-xl border border-[#DFCEBA] bg-[#FFFCF8] px-3 py-3 text-sm leading-relaxed text-[#49382B] outline-none transition placeholder:text-[#A58E77] focus:border-[#A47A50] focus:ring-4 focus:ring-[#A47A50]/10 dark:border-[#554333] dark:bg-[#191510] dark:text-[#F0E3D4] dark:placeholder:text-[#927D67]"
               />
 
-              <p className="mt-1 text-right text-[10px] text-slate-500">
+              <p className="mt-1 text-right text-[10px] text-[#9A8068] dark:text-[#A9947C]">
                 {form.description.length}/3000
               </p>
             </label>
@@ -811,7 +811,7 @@ export default function Issues() {
                 className="mt-0.5 shrink-0 text-amber-300"
               />
 
-              <p className="text-[10px] leading-relaxed text-slate-300">
+              <p className="text-[10px] leading-relaxed text-[#765F4B] dark:text-[#C7B39C]">
                 Please do not include passwords, OTPs or other
                 sensitive personal information in your submission.
               </p>
@@ -822,7 +822,7 @@ export default function Issues() {
             {error && showForm && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-400/20 bg-red-500/10 px-3 py-3 text-xs leading-relaxed text-red-300"
+                className="rounded-xl border border-[#D9B0A8] bg-[#F7EAE7] px-3 py-3 text-xs leading-relaxed text-[#99584D] dark:border-[#694039] dark:bg-[#35211E] dark:text-[#E0B5AC]"
               >
                 {error}
               </div>
@@ -839,7 +839,7 @@ export default function Issues() {
                   setError("");
                 }}
                 disabled={submitting}
-                className="min-h-11 rounded-xl border border-[#353535] px-5 text-xs font-semibold text-slate-300 transition hover:bg-[#252525] disabled:opacity-50"
+                className="min-h-11 rounded-xl border border-[#D8C7B4] px-5 text-xs font-semibold text-[#765F4B] transition hover:bg-[#EFE3D5] disabled:opacity-50 dark:border-[#554333] dark:text-[#C7B39C] dark:hover:bg-[#30271F]"
               >
                 Cancel
               </button>
@@ -847,7 +847,7 @@ export default function Issues() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-xs font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#72543B] bg-[#72543B] px-5 text-xs font-semibold text-[#FFF8EF] transition hover:bg-[#5E4430] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#B18C68] dark:bg-[#A17B57] dark:text-[#17110C] dark:hover:bg-[#B18C68]"
               >
                 {submitting ? (
                   <RefreshCw
@@ -878,19 +878,19 @@ export default function Issues() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 
           <div>
-            <h2 className="text-base font-bold text-white">
+            <h2 className="text-base font-bold text-[#49382B] dark:text-[#F0E3D4]">
               My submissions
             </h2>
 
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-[11px] text-[#92785F] dark:text-[#B7A18A]">
               Track the progress of your requests.
             </p>
           </div>
 
-          <div className="flex items-center gap-1 rounded-xl border border-[#303030] bg-[#151515] p-1">
+          <div className="flex items-center gap-1 rounded-xl border border-[#E7D8C7] bg-[#F8F1E8] p-1 dark:border-[#44372C] dark:bg-[#211B16]">
             <Filter
               size={14}
-              className="ml-2 shrink-0 text-slate-500"
+              className="ml-2 shrink-0 text-[#9A8068] dark:text-[#A9947C]"
             />
 
             {(
@@ -906,8 +906,8 @@ export default function Issues() {
                 onClick={() => setFilter(item.value)}
                 className={`min-h-8 rounded-lg px-3 text-[10px] font-semibold transition ${
                   filter === item.value
-                    ? "bg-blue-600 text-white"
-                    : "text-slate-400 hover:bg-[#252525] hover:text-white"
+                    ? "bg-[#72543B] text-[#FFF8EF] dark:bg-[#A17B57] dark:text-[#17110C]"
+                    : "text-[#92785F] hover:bg-[#EFE3D5] hover:text-[#49382B] dark:text-[#B7A18A] dark:hover:bg-[#30271F] dark:hover:text-white"
                 }`}
               >
                 {item.label}
@@ -924,34 +924,34 @@ export default function Issues() {
             <div className={`${panelClass} p-10 text-center`}>
               <RefreshCw
                 size={22}
-                className="mx-auto animate-spin text-blue-400"
+                className="mx-auto animate-spin text-[#A47A50] dark:text-[#C5A078]"
               />
 
-              <p className="mt-3 text-xs text-slate-400">
+              <p className="mt-3 text-xs text-[#92785F] dark:text-[#B7A18A]">
                 Loading your submissions...
               </p>
             </div>
           ) : error && issues.length === 0 ? (
             <div
               role="alert"
-              className="rounded-2xl border border-red-400/20 bg-red-500/10 p-5 text-center text-xs text-red-300"
+              className="rounded-2xl border border-[#D9B0A8] bg-[#F7EAE7] p-5 text-center text-xs text-[#99584D] dark:border-[#694039] dark:bg-[#35211E] dark:text-[#E0B5AC]"
             >
               {error}
             </div>
           ) : filteredIssues.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#3a3a3a] bg-[#151515] px-5 py-14 text-center">
+            <div className="rounded-2xl border border-dashed border-[#D8C7B4] bg-[#F8F1E8] px-5 py-14 text-center dark:border-[#554333] dark:bg-[#211B16]">
 
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#303030] bg-[#202020] text-slate-400">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#E2D4C4] bg-[#F0E5D8] text-[#92785F] dark:border-[#554333] dark:bg-[#30271F] dark:text-[#B7A18A]">
                 <MessageSquare size={22} />
               </div>
 
-              <h3 className="mt-4 text-sm font-semibold text-white">
+              <h3 className="mt-4 text-sm font-semibold text-[#49382B] dark:text-[#F0E3D4]">
                 {filter === "all"
                   ? "No submissions yet"
                   : `No ${filter} issues`}
               </h3>
 
-              <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-slate-400">
+              <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-[#92785F] dark:text-[#B7A18A]">
                 {filter === "all"
                   ? "Your complaints, suggestions and feedback will appear here."
                   : "Try another filter to see your other submissions."}
@@ -965,7 +965,7 @@ export default function Issues() {
                     setError("");
                     setSuccess("");
                   }}
-                  className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-4 text-xs font-semibold text-white transition hover:bg-blue-500"
+                  className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#72543B] bg-[#72543B] px-4 text-xs font-semibold text-[#FFF8EF] transition hover:bg-[#5E4430] dark:border-[#B18C68] dark:bg-[#A17B57] dark:text-[#17110C] dark:hover:bg-[#B18C68]"
                 >
                   <Plus size={15} />
 
@@ -988,7 +988,7 @@ export default function Issues() {
           FOOTER
       ============================================= */}
 
-      <p className="flex items-center gap-2 text-[10px] leading-relaxed text-slate-500">
+      <p className="flex items-center gap-2 text-[10px] leading-relaxed text-[#9A8068] dark:text-[#A9947C]">
         <ShieldCheck size={13} className="shrink-0" />
 
         Your submissions are saved to the CampusFlow database.

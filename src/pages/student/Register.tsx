@@ -509,7 +509,7 @@ function PhotoCropDialog({ imageUrl, onCancel, onConfirm }: PhotoCropDialogProps
             type="button"
             onClick={() => void confirmCrop()}
             disabled={!imageLoaded || processing}
-            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#F36B21] px-4 text-sm font-semibold text-white transition hover:bg-[#DD5711] disabled:cursor-not-allowed disabled:opacity-50"
+            className="auth-leather-button flex min-h-14 flex-1 items-center justify-center gap-2 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             {processing ? <LoaderCircle size={16} className="animate-spin" /> : <Check size={16} />}
             {processing ? "Preparing photo..." : "Use this photo"}
@@ -1413,7 +1413,7 @@ export default function Register() {
                 </label>
                 <button
                   type="submit"
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F36B21] px-4 text-sm font-semibold text-white shadow-lg shadow-orange-900/10 transition hover:bg-[#DD5711]"
+                  className="auth-leather-button flex min-h-14 w-full items-center justify-center gap-2 px-4 text-sm"
                 >
                   Continue
                   <ArrowRight size={17} />
@@ -1476,7 +1476,7 @@ export default function Register() {
                 <button
                   type="submit"
                   disabled={otp.length !== 6}
-                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F36B21] px-4 text-sm font-semibold text-white transition hover:bg-[#DD5711] disabled:cursor-not-allowed disabled:bg-slate-300"
+                  className="auth-leather-button flex min-h-14 w-full items-center justify-center gap-2 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Verify and continue
                   <ArrowRight size={17} />
@@ -1595,7 +1595,7 @@ export default function Register() {
                   <button
                     type="button"
                     onClick={handlePasswordContinue}
-                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#F36B21] px-4 text-sm font-semibold text-white transition hover:bg-[#DD5711]"
+                    className="auth-leather-button flex min-h-14 flex-1 items-center justify-center gap-2 px-4 text-sm"
                   >
                     Continue
                     <ArrowRight size={17} />
@@ -1669,7 +1669,7 @@ export default function Register() {
                       setError("");
                       setStep(5);
                     }}
-                    className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#F36B21] px-4 text-sm font-semibold text-white transition hover:bg-[#DD5711] disabled:cursor-not-allowed disabled:bg-slate-300"
+                    className="auth-leather-button flex min-h-14 flex-1 items-center justify-center gap-2 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Save and continue
                     <ArrowRight size={17} />

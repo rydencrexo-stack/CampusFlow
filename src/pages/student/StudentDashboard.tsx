@@ -1357,44 +1357,60 @@ export default function StudentDashboard() {
 
         {/* SI AGENT */}
 
-        <div className="relative overflow-hidden rounded-xl bg-[#EAF2FF] p-5 dark:bg-blue-950/30">
-          <div className="absolute -right-8 -top-12 h-40 w-40 rounded-full bg-blue-200/40 blur-2xl dark:bg-blue-700/20" />
+        <div className="relative overflow-hidden rounded-2xl border border-[#E7D8C7] bg-[#F4E9DC] p-5 dark:border-[#44372C] dark:bg-[#211B16]">
+  {/* Subtle decorative background */}
+  <div className="pointer-events-none absolute -right-12 -top-14 h-40 w-40 rounded-full bg-[#D8BFA4]/30 blur-2xl dark:bg-[#806044]/10" />
 
-          <div className="relative z-10 flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/20">
-              <Bot size={23} />
-            </div>
+  <div className="relative z-10 flex items-center gap-3">
+    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#D8C2AA] bg-[#E8D5C0] text-[#72543B] dark:border-[#554333] dark:bg-[#34281E] dark:text-[#D7B797]">
+      <Bot size={22} />
+    </div>
 
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  SI Agent
-                </h3>
+    <div>
+      <div className="flex items-center gap-1.5">
+        <h3 className="text-sm font-bold tracking-tight text-[#49382B] dark:text-[#F0E3D4]">
+          SI Agent
+        </h3>
 
-                <Sparkles size={13} className="text-blue-600 dark:text-blue-400" />
-              </div>
+        <Sparkles
+          size={13}
+          className="text-[#A47A50] dark:text-[#C5A078]"
+        />
+      </div>
 
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                Your Super Intelligence assistant
-              </p>
-            </div>
-          </div>
+      <p className="text-[10px] font-medium text-[#92785F] dark:text-[#B7A18A]">
+        Powered by Oopsify
+      </p>
+    </div>
+  </div>
 
-          <p className="relative z-10 mt-4 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Need help with assignments, concepts or college questions?
-            Your AI learning companion is just one click away.
-          </p>
+  <div className="relative z-10 mt-4">
+    <h4 className="max-w-sm text-lg font-semibold leading-snug tracking-tight text-[#49382B] dark:text-[#F0E3D4]">
+      A little help, whenever you need it.
+    </h4>
 
-          <a
-            href="https://vercet.in"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative z-10 mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700"
-          >
-            Open SI Agent
-            <ExternalLink size={14} />
-          </a>
-        </div>
+    <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#806A55] dark:text-[#BDA991]">
+      Need help with assignments, concepts or college questions?
+      Your campus companion is always within reach.
+    </p>
+  </div>
+
+  <div className="relative z-10 mt-5 flex items-center justify-between gap-3">
+    <span className="text-[10px] font-medium tracking-wide text-[#9A8068] dark:text-[#A9947C]">
+      YOUR CAMPUS. YOUR COMPANION.
+    </span>
+
+    <a
+      href="https://vercet.in"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#72543B] bg-[#72543B] px-4 py-2.5 text-xs font-semibold text-[#FFF8EF] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-[#5E4430] hover:shadow-md dark:border-[#B18C68] dark:bg-[#A17B57] dark:text-[#17110C] dark:hover:bg-[#B18C68]"
+    >
+      Open SI Agent
+      <ExternalLink size={13} />
+    </a>
+  </div>
+</div>
       </section>
 
       {/* QUICK LINKS */}

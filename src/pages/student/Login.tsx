@@ -11,7 +11,6 @@ import {
 import {
   ArrowRight,
   GraduationCap,
-  ShieldCheck,
   Eye,
   EyeOff,
   LockKeyhole,
@@ -294,24 +293,7 @@ export default function Login() {
             </button>
           </form>
 
-          {/* Security Information */}
-          <div className="mt-7 flex items-start gap-3 rounded-xl border border-[#F0DFD1] bg-[#FFF5ED] p-4 dark:border-[#493020] dark:bg-[#21160F]">
-            <ShieldCheck
-              size={18}
-              className="mt-0.5 shrink-0 text-[#B85A25] dark:text-orange-300"
-            />
-
-            <div>
-              <p className="text-xs font-bold text-[#754021] dark:text-orange-200">
-                Secure account authentication
-              </p>
-
-              <p className="mt-1 text-[11px] leading-relaxed text-[#906F5B] dark:text-zinc-300">
-                CampusFlow uses Supabase authentication to securely
-                manage your account and sessions.
-              </p>
-            </div>
-          </div>
+          
 
           {/* Error */}
           {error && (
