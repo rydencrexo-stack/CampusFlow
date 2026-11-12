@@ -47,7 +47,7 @@ export default function PdfPreviewModal({
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
 
-  // Load the PDF document.
+  // Load PDF.
   useEffect(() => {
     let cancelled = false;
     let loadingTask: ReturnType<typeof getDocument> | null = null;
@@ -70,6 +70,10 @@ export default function PdfPreviewModal({
 
         if (cancelled) return;
 
+        if (document.numPages < 1) {
+          throw new Error("The PDF contains no pages.");
+        }
+
         setPdfDocument(document);
         setPageCount(document.numPages);
       } catch (cause) {
@@ -91,16 +95,15 @@ export default function PdfPreviewModal({
     return () => {
       cancelled = true;
 
-      // Clean up the loading task, not PDFDocumentProxy.
       if (loadingTask) {
         void loadingTask.destroy().catch((cause: unknown) => {
-          console.warn("PDF cleanup:", cause);
+          console.warn("PDF cleanup failed:", cause);
         });
       }
     };
   }, [file]);
 
-  // Measure the available preview width.
+  // Measure viewer width.
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer) return;
@@ -125,18 +128,15 @@ export default function PdfPreviewModal({
     };
   }, []);
 
-  // Render the selected PDF page.
+  // Render PDF page.
   useEffect(() => {
     if (!pdfDocument || !canvasRef.current || viewerWidth <= 0) {
       return;
     }
 
-    // Explicitly capture non-null references for async rendering.
-    const documentForRender =
-      pdfDocument as PDFDocumentProxy;
-
-    const canvasForRender =
-      canvasRef.current as HTMLCanvasElement;
+    // Explicit non-null references for asynchronous rendering.
+    const documentToRender: PDFDocumentProxy = pdfDocument;
+    const canvasElement: HTMLCanvasElement = canvasRef.current;
 
     let cancelled = false;
     let renderTask: RenderTaskLike | null = null;
@@ -146,7 +146,7 @@ export default function PdfPreviewModal({
       setError("");
 
       try {
-        const page = await documentForRender.getPage(pageNumber);
+        const page = await documentToRender.getPage(pageNumber);
 
         if (cancelled) return;
 
@@ -163,7 +163,12 @@ export default function PdfPreviewModal({
 
         const viewport = page.getViewport({ scale });
 
-        const context = canvasForRender.getContext("2d", {
+        const outputScale = Math.min(
+          window.devicePixelRatio || 1,
+          2,
+        );
+
+        const context = canvasElement.getContext("2d", {
           alpha: false,
         });
 
@@ -171,23 +176,18 @@ export default function PdfPreviewModal({
           throw new Error("Canvas rendering is unavailable.");
         }
 
-        const outputScale = Math.min(
-          window.devicePixelRatio || 1,
-          2,
-        );
-
-        canvasForRender.width = Math.floor(
+        canvasElement.width = Math.floor(
           viewport.width * outputScale,
         );
 
-        canvasForRender.height = Math.floor(
+        canvasElement.height = Math.floor(
           viewport.height * outputScale,
         );
 
-        canvasForRender.style.width =
+        canvasElement.style.width =
           `${Math.floor(viewport.width)}px`;
 
-        canvasForRender.style.height =
+        canvasElement.style.height =
           `${Math.floor(viewport.height)}px`;
 
         const transform =
@@ -202,9 +202,9 @@ export default function PdfPreviewModal({
               ]
             : undefined;
 
-        // PDF.js 6 requires the canvas property.
+        // PDF.js 6 requires the canvas element.
         const task = page.render({
-          canvas: canvasForRender,
+          canvas: canvasElement,
           canvasContext: context,
           viewport,
           transform,
@@ -221,8 +221,9 @@ export default function PdfPreviewModal({
 
         if (!cancelled && !wasCancelled) {
           console.error("Certificate rendering failed:", cause);
+
           setError(
-            "This certificate page could not be displayed.",
+            "This certificate page could not be displayed. Please try again.",
           );
         }
       } finally {
@@ -240,7 +241,7 @@ export default function PdfPreviewModal({
     };
   }, [pdfDocument, pageNumber, viewerWidth]);
 
-  // Lock background scrolling and support keyboard navigation.
+  // Keyboard navigation and background scroll locking.
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
 
@@ -270,8 +271,9 @@ export default function PdfPreviewModal({
     };
   }, [onClose, pageCount]);
 
+  // Download PDF.
   async function handleDownload() {
-    if (downloading) return;
+    if (downloading || loading || error) return;
 
     setDownloading(true);
 
@@ -279,6 +281,7 @@ export default function PdfPreviewModal({
       await onDownload();
     } catch (cause) {
       console.error("Certificate download failed:", cause);
+
       setError(
         "Unable to save the certificate. Please try again.",
       );
@@ -294,10 +297,10 @@ export default function PdfPreviewModal({
       aria-modal="true"
       aria-labelledby="certificate-preview-title"
     >
-      <div className="flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-slate-100 shadow-2xl dark:bg-slate-900 sm:h-[95dvh] sm:rounded-2xl">
+      <div className="flex h-[100dvh] w-full max-w-5xl flex-col overflow-hidden bg-slate-100 shadow-2xl sm:h-[95dvh] sm:rounded-2xl dark:bg-slate-900">
 
         {/* HEADER */}
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-3 dark:border-slate-700 dark:bg-slate-900 sm:px-5">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-3 sm:px-5 dark:border-slate-700 dark:bg-slate-900">
           <div className="min-w-0">
             <h2
               id="certificate-preview-title"
@@ -315,14 +318,11 @@ export default function PdfPreviewModal({
             <button
               type="button"
               onClick={() => void handleDownload()}
-              disabled={loading || downloading}
+              disabled={loading || downloading || Boolean(error)}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:text-sm"
             >
               {downloading ? (
-                <LoaderCircle
-                  size={16}
-                  className="animate-spin"
-                />
+                <LoaderCircle size={16} className="animate-spin" />
               ) : (
                 <Download size={16} />
               )}
@@ -352,9 +352,7 @@ export default function PdfPreviewModal({
           <button
             type="button"
             onClick={() =>
-              setPageNumber((current) =>
-                Math.max(1, current - 1),
-              )
+              setPageNumber((current) => Math.max(1, current - 1))
             }
             disabled={pageNumber <= 1 || loading}
             aria-label="Previous page"
@@ -386,6 +384,7 @@ export default function PdfPreviewModal({
         <div
           ref={viewerRef}
           className="relative flex min-h-0 flex-1 justify-center overflow-auto bg-slate-200 px-3 py-5 dark:bg-slate-950"
+          style={{ WebkitOverflowScrolling: "touch" }}
         >
           {loading && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-600 dark:text-slate-300">
@@ -402,9 +401,20 @@ export default function PdfPreviewModal({
 
           {!loading && error && (
             <div className="m-auto max-w-sm rounded-xl border border-red-200 bg-white p-5 text-center dark:border-red-900 dark:bg-slate-900">
-              <p className="text-sm font-medium text-red-600 dark:text-red-400">
+              <p
+                role="alert"
+                className="text-sm font-medium text-red-600 dark:text-red-400"
+              >
                 {error}
               </p>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-slate-900"
+              >
+                Close preview
+              </button>
             </div>
           )}
 
