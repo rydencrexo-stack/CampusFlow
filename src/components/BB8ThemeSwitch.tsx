@@ -77,7 +77,7 @@ const StyledWrapper = styled.div`
       no-repeat;
     --bb8-diameter: 4.375em;
     --radius: 99em;
-    --transition: 0.4s;
+    --transition: 0.25s;
     --accent: #de7d2f;
     --bb8-bg: #fff;
   }
@@ -640,9 +640,9 @@ const StyledWrapper = styled.div`
       drop-shadow(-0.625em -0.188em #bbbbbbae) drop-shadow(-1em 0.063em #cfcfcfae);
     filter: blur(0.125em) drop-shadow(-0.313em -0.188em #e0dfdfae)
       drop-shadow(-0.625em -0.188em #bbbbbbae) drop-shadow(-1em 0.063em #cfcfcfae);
-    -webkit-transition: 0.6s;
-    -o-transition: 0.6s;
-    transition: 0.6s;
+    -webkit-transition: 0.35s;
+    -o-transition: 0.35s;
+    transition: 0.35s;
   }
 
   .bb8-toggle__cloud:nth-last-child(3) {
@@ -655,9 +655,9 @@ const StyledWrapper = styled.div`
       drop-shadow(-0.625em 0.313em #ffffffae);
     filter: blur(0.125em) drop-shadow(0.438em 0.188em #ffffffae)
       drop-shadow(-0.625em 0.313em #ffffffae);
-    -webkit-transition: 0.8s;
-    -o-transition: 0.8s;
-    transition: 0.8s;
+    -webkit-transition: 0.4s;
+    -o-transition: 0.4s;
+    transition: 0.4s;
   }
 
   .gomrassen,
@@ -718,9 +718,9 @@ const StyledWrapper = styled.div`
     height: 0.625em;
     -webkit-box-shadow: 0 0 0.125em #ffffff52, 0 0 0.125em #6e8ea24b;
     box-shadow: 0 0 0.125em #ffffff52, 0 0 0.125em #6e8ea24b;
-    -webkit-transition: 0.6s;
-    -o-transition: 0.6s;
-    transition: 0.6s;
+    -webkit-transition: 0.35s;
+    -o-transition: 0.35s;
+    transition: 0.35s;
   }
 
   .chenini {
@@ -729,9 +729,9 @@ const StyledWrapper = styled.div`
     height: 0.5em;
     -webkit-box-shadow: 0 0 0.125em #ffffff52, 0 0 0.125em #6e8ea24b;
     box-shadow: 0 0 0.125em #ffffff52, 0 0 0.125em #6e8ea24b;
-    -webkit-transition: 0.8s;
-    -o-transition: 0.8s;
-    transition: 0.8s;
+    -webkit-transition: 0.4s;
+    -o-transition: 0.4s;
+    transition: 0.4s;
   }
 
   .tatto-1,
@@ -767,9 +767,9 @@ const StyledWrapper = styled.div`
     top: 2.188em;
     -webkit-box-shadow: 0 0 0.438em #e6ad5c3d, 0 0 0.438em #d755494f;
     box-shadow: 0 0 0.438em #e6ad5c3d, 0 0 0.438em #d755494f;
-    -webkit-transition: 0.7s;
-    -o-transition: 0.7s;
-    transition: 0.7s;
+    -webkit-transition: 0.4s;
+    -o-transition: 0.4s;
+    transition: 0.4s;
   }
 
   .bb8-toggle__star {
@@ -801,9 +801,9 @@ const StyledWrapper = styled.div`
       -3.125em 1.25em, 1.25em -1.563em;
     box-shadow: 0.625em 0, 0 0.625em, -0.625em -0.625em, 0.625em 0.938em,
       -3.125em 1.25em, 1.25em -1.563em;
-    -webkit-transition: 0.3s;
-    -o-transition: 0.3s;
-    transition: 0.3s;
+    -webkit-transition: 0.2s;
+    -o-transition: 0.2s;
+    transition: 0.2s;
   }
 
   .bb8-toggle__star:nth-child(3) {
@@ -821,36 +821,36 @@ const StyledWrapper = styled.div`
     left: 1.875em;
     width: 0.125em;
     height: 0.125em;
-    -webkit-transition: 0.5s;
-    -o-transition: 0.5s;
-    transition: 0.5s;
+    -webkit-transition: 0.2s;
+    -o-transition: 0.2s;
+    transition: 0.2s;
   }
 
   .bb8-toggle__star:nth-child(5) {
     left: 5em;
     width: 0.125em;
     height: 0.125em;
-    -webkit-transition: 0.6s;
-    -o-transition: 0.6s;
-    transition: 0.6s;
+    -webkit-transition: 0.35s;
+    -o-transition: 0.35s;
+    transition: 0.35s;
   }
 
   .bb8-toggle__star:nth-child(6) {
     left: 2.5em;
     width: 0.125em;
     height: 0.125em;
-    -webkit-transition: 0.7s;
-    -o-transition: 0.7s;
-    transition: 0.7s;
+    -webkit-transition: 0.4s;
+    -o-transition: 0.4s;
+    transition: 0.4s;
   }
 
   .bb8-toggle__star:nth-child(7) {
     left: 3.438em;
     width: 0.125em;
     height: 0.125em;
-    -webkit-transition: 0.8s;
-    -o-transition: 0.8s;
-    transition: 0.8s;
+    -webkit-transition: 0.4s;
+    -o-transition: 0.4s;
+    transition: 0.4s;
   }
 
   /* actions */
