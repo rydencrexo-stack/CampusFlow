@@ -1,4 +1,4 @@
-﻿import {
+import {
   useEffect,
   useState,
   type ReactNode,
@@ -945,7 +945,7 @@ function AcademicsHome() {
 
     <Link
       to="/student/academics/notes"
-      className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8B99A] bg-[#F2E4D4] px-5 py-3 text-xs font-bold text-[#422C24] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FFF8EF] hover:shadow-md"
+      className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8B99A] bg-[#F2E4D4] px-5 py-3 text-xs font-bold !text-[#422C24] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FFF8EF] hover:shadow-md"
     >
       Explore notes
       <ArrowRight size={15} />
@@ -953,37 +953,6 @@ function AcademicsHome() {
   </div>
 </section>
 
-      {/* WELCOME CARD */}
-      <section className="relative overflow-hidden rounded-[28px] bg-[#422C24] p-6 text-[#F9EDE0] sm:p-9">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border border-[#A87B5D]/30" />
-        <div className="pointer-events-none absolute -right-4 -top-8 h-44 w-44 rounded-full border border-[#A87B5D]/30" />
-
-        <div className="relative z-10 max-w-2xl">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#B48A6C]/40 bg-[#674535]/60 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#EBC8A7]">
-            <Sparkles size={12} />
-            Your academic workspace
-          </span>
-
-          <h2 className="mt-5 text-2xl font-bold leading-tight sm:text-3xl">
-            Keep learning.
-            <br />
-            Keep moving forward.
-          </h2>
-
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-[#D5BDA8]">
-            Your notes, coursework, learning resources and academic tools,
-            organised in one place.
-          </p>
-
-          <Link
-            to="/student/academics/notes"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F2E4D4] px-5 py-3 text-xs font-bold text-[#422C24] transition hover:bg-white"
-          >
-            Explore notes
-            <ArrowRight size={15} />
-          </Link>
-        </div>
-      </section>
 
       {/* ACADEMIC PROFILE */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -1767,5 +1736,4 @@ function App() {
 }
 
 export default App;
-
 
