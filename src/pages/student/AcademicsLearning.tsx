@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -9,7 +9,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Target,
   Trash2,
 } from "lucide-react";
 import {
@@ -254,7 +253,7 @@ function Assignments() {
                     Submitted{" "}
                     {new Date(submission.submitted_at).toLocaleString()}
                     {submission.marks_obtained !== null &&
-                      ` · Marks: ${submission.marks_obtained}`}
+                      ` Â· Marks: ${submission.marks_obtained}`}
                   </p>
                 ) : (
                   <button
@@ -373,13 +372,13 @@ function Timetable() {
                           "Subject"}
                       </p>
                       <p className={`mt-1 text-xs ${muted}`}>
-                        {entry.faculty_name || "Class"} ·{" "}
+                        {entry.faculty_name || "Class"} Â·{" "}
                         {entry.room || "Room not specified"}
                       </p>
                     </div>
 
                     <p className="text-xs font-semibold">
-                      {entry.start_time.slice(0, 5)} –{" "}
+                      {entry.start_time.slice(0, 5)} â€“{" "}
                       {entry.end_time.slice(0, 5)}
                     </p>
                   </div>
@@ -453,12 +452,12 @@ function ExamPreparation() {
               <h3 className="mt-3 font-bold">{item.title}</h3>
 
               <p className={`mt-1 text-xs ${muted}`}>
-                {item.academic_subjects?.subject_name || "Subject"} ·{" "}
+                {item.academic_subjects?.subject_name || "Subject"} Â·{" "}
                 {item.exam_year || "Year not specified"}
               </p>
 
               <p className={`mt-3 text-xs ${muted}`}>
-                {item.resource_type.replaceAll("_", " ")} · Source:{" "}
+                {item.resource_type.replaceAll("_", " ")} Â· Source:{" "}
                 {item.source_name}
               </p>
 
@@ -556,7 +555,7 @@ function QuestionBank() {
           <article key={item.id} className={`${shell} p-5`}>
             <div className="flex flex-wrap justify-between gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#A47758]">
-                {item.topic || "General"} · {item.difficulty}
+                {item.topic || "General"} Â· {item.difficulty}
               </span>
 
               <span className={`text-[10px] ${muted}`}>
@@ -607,9 +606,9 @@ function QuestionBank() {
             )}
 
             <p className={`mt-3 text-[10px] ${muted}`}>
-              {item.academic_subjects?.subject_name || "Subject"} ·{" "}
+              {item.academic_subjects?.subject_name || "Subject"} Â·{" "}
               {item.marks ?? "Marks not specified"} marks
-              {item.source_reference ? ` · ${item.source_reference}` : ""}
+              {item.source_reference ? ` Â· ${item.source_reference}` : ""}
             </p>
           </article>
         ))
@@ -669,7 +668,7 @@ function Attendance() {
         </p>
 
         <p className="mt-2 text-3xl font-bold">
-          {percentage === null ? "—" : `${percentage}%`}
+          {percentage === null ? "â€”" : `${percentage}%`}
         </p>
 
         <p className={`mt-1 text-xs ${muted}`}>
@@ -702,7 +701,7 @@ function Attendance() {
 
                 <p className={`mt-1 text-xs ${muted}`}>
                   {new Date(item.class_date).toLocaleDateString()}
-                  {item.remarks ? ` · ${item.remarks}` : ""}
+                  {item.remarks ? ` Â· ${item.remarks}` : ""}
                 </p>
               </div>
 
@@ -718,6 +717,8 @@ function Attendance() {
 }
 
 function StudyPlanner() {
+  type TaskFilter = "all" | "today" | "upcoming" | "overdue" | "completed";
+
   const [tasks, setTasks] = useState<StudyTask[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -725,6 +726,20 @@ function StudyPlanner() {
   const [minutes, setMinutes] = useState("45");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [filter, setFilter] = useState<TaskFilter>("all");
+  const [search, setSearch] = useState("");
+  const [timerSeconds, setTimerSeconds] = useState(25 * 60);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerSessions, setTimerSessions] = useState(0);
+
+  function localDateString(value: Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  const today = localDateString(new Date());
 
   async function load() {
     try {
@@ -740,9 +755,26 @@ function StudyPlanner() {
     void load();
   }, []);
 
+  useEffect(() => {
+    if (!timerRunning) return;
+
+    const interval = window.setInterval(() => {
+      setTimerSeconds((current) => {
+        if (current <= 1) {
+          window.clearInterval(interval);
+          setTimerRunning(false);
+          setTimerSessions((count) => count + 1);
+          return 0;
+        }
+        return current - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [timerRunning]);
+
   async function addTask(e: React.FormEvent) {
     e.preventDefault();
-
     if (!title.trim()) return;
 
     setSaving(true);
@@ -750,7 +782,7 @@ function StudyPlanner() {
 
     try {
       await createStudyTask({
-        title,
+        title: title.trim(),
         description,
         planned_for: date || undefined,
         estimated_minutes: Number(minutes) || undefined,
@@ -759,7 +791,7 @@ function StudyPlanner() {
       setTitle("");
       setDescription("");
       setDate("");
-
+      setMinutes("45");
       await load();
     } catch (e) {
       setError(
@@ -771,6 +803,7 @@ function StudyPlanner() {
   }
 
   async function toggle(task: StudyTask) {
+    setError("");
     try {
       await updateStudyTask(task.id, !task.completed);
       await load();
@@ -782,6 +815,9 @@ function StudyPlanner() {
   }
 
   async function remove(id: string) {
+    if (!window.confirm("Delete this study task?")) return;
+
+    setError("");
     try {
       await deleteStudyTask(id);
       await load();
@@ -793,42 +829,228 @@ function StudyPlanner() {
   }
 
   const completed = tasks.filter((task) => task.completed).length;
+  const pending = tasks.length - completed;
+  const overdue = tasks.filter(
+    (task) => !task.completed && task.planned_for && task.planned_for < today,
+  ).length;
+  const todayTasks = tasks.filter(
+    (task) => !task.completed && task.planned_for === today,
+  );
+  const plannedMinutes = tasks
+    .filter((task) => !task.completed)
+    .reduce((total, task) => total + (task.estimated_minutes || 0), 0);
   const progress = tasks.length
     ? Math.round((completed / tasks.length) * 100)
     : 0;
 
+  const weekStart = new Date();
+  weekStart.setHours(0, 0, 0, 0);
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+
+  const weekTasks = tasks.filter((task) => {
+    if (!task.planned_for) return false;
+    const taskDate = new Date(`${task.planned_for}T00:00:00`);
+    return taskDate >= weekStart && taskDate < weekEnd;
+  });
+
+  const filteredTasks = tasks
+    .filter((task) => {
+      if (filter === "completed") return task.completed;
+      if (filter === "today") return !task.completed && task.planned_for === today;
+      if (filter === "upcoming") {
+        return !task.completed && !!task.planned_for && task.planned_for > today;
+      }
+      if (filter === "overdue") {
+        return !task.completed && !!task.planned_for && task.planned_for < today;
+      }
+      return true;
+    })
+    .filter((task) => {
+      const query = search.trim().toLowerCase();
+      return (
+        !query ||
+        task.title.toLowerCase().includes(query) ||
+        (task.description || "").toLowerCase().includes(query)
+      );
+    })
+    .sort((a, b) => {
+      if (!a.planned_for) return 1;
+      if (!b.planned_for) return -1;
+      return a.planned_for.localeCompare(b.planned_for);
+    });
+
+  const filters: { key: TaskFilter; label: string; count: number }[] = [
+    { key: "all", label: "All tasks", count: tasks.length },
+    { key: "today", label: "Today", count: todayTasks.length },
+    {
+      key: "upcoming",
+      label: "Upcoming",
+      count: tasks.filter(
+        (task) => !task.completed && !!task.planned_for && task.planned_for > today,
+      ).length,
+    },
+    { key: "overdue", label: "Overdue", count: overdue },
+    { key: "completed", label: "Completed", count: completed },
+  ];
+
+  function formatDate(value: string | null) {
+    if (!value) return "No date set";
+    return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  }
+
+  function formatTimer(value: number) {
+    const mins = Math.floor(value / 60).toString().padStart(2, "0");
+    const secs = (value % 60).toString().padStart(2, "0");
+    return `${mins}:${secs}`;
+  }
+
   return (
     <div className="space-y-5">
-      <div className={`${shell} p-5`}>
-        <div className="flex items-center justify-between">
+      <section className={`${shell} space-y-4 p-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className={`text-xs ${muted}`}>Your progress</p>
-            <p className="mt-1 text-3xl font-bold">{progress}%</p>
+            <p className={`text-xs font-medium ${muted}`}>YOUR STUDY OVERVIEW</p>
+            <h2 className="mt-1 text-xl font-bold">Make every session count</h2>
+            <p className={`mt-1 text-xs ${muted}`}>
+              A clear view of your workload and progress.
+            </p>
           </div>
-
-          <Target size={30} className="text-[#A47758]" />
+          <div className="text-right">
+            <p className="text-3xl font-bold text-[#9C6848]">{progress}%</p>
+            <p className={`text-xs ${muted}`}>Overall completion</p>
+          </div>
         </div>
 
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#E9DCCE] dark:bg-[#40352C]">
+        <div className="h-2 overflow-hidden rounded-full bg-[#E9DCCE] dark:bg-[#40352C]">
           <div
-            className="h-full rounded-full bg-[#9C6848]"
+            className="h-full rounded-full bg-[#9C6848] transition-all"
             style={{ width: `${progress}%` }}
           />
         </div>
 
-        <p className={`mt-2 text-xs ${muted}`}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[
+            { label: "Total tasks", value: tasks.length },
+            { label: "Pending", value: pending },
+            { label: "Overdue", value: overdue },
+            { label: "Study time left", value: `${Math.floor(plannedMinutes / 60)}h ${plannedMinutes % 60}m` },
+          ].map((item) => (
+            <div key={item.label} className="rounded-xl bg-[#F3EADF] p-3 dark:bg-[#302820]">
+              <p className={`text-[11px] ${muted}`}>{item.label}</p>
+              <p className="mt-1 text-lg font-bold">{item.value}</p>
+            </div>
+          ))}
+        </div>
+        <p className={`text-xs ${muted}`}>
           {completed} of {tasks.length} tasks completed
         </p>
-      </div>
+      </section>
+
+      <section className={`${shell} p-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className={`text-xs font-medium ${muted}`}>FOCUS MODE</p>
+            <h2 className="mt-1 font-bold">25-minute study session</h2>
+            <p className={`mt-1 text-xs ${muted}`}>
+              Stay focused, then take a short break.
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-3xl font-bold tabular-nums text-[#9C6848]">
+              {formatTimer(timerSeconds)}
+            </p>
+            <p className={`text-[11px] ${muted}`}>
+              {timerSessions} sessions completed this visit
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={button}
+            onClick={() => {
+              if (timerSeconds === 0) setTimerSeconds(25 * 60);
+              setTimerRunning((running) => !running);
+            }}
+          >
+            {timerRunning ? "Pause timer" : timerSeconds === 0 ? "Start again" : "Start focus"}
+          </button>
+          <button
+            type="button"
+            className="min-h-10 rounded-xl border border-[#DCCBBC] px-4 py-2 text-xs font-semibold dark:border-[#49382C]"
+            onClick={() => {
+              setTimerRunning(false);
+              setTimerSeconds(25 * 60);
+            }}
+          >
+            Reset
+          </button>
+        </div>
+        {timerSeconds === 0 && (
+          <p className="mt-3 text-xs font-medium text-[#9C6848]">
+            Focus session complete. Take a short break before your next session.
+          </p>
+        )}
+      </section>
+
+      <section className={`${shell} p-5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className={`text-xs font-medium ${muted}`}>THIS WEEK</p>
+            <h2 className="mt-1 font-bold">Your weekly schedule</h2>
+          </div>
+          <span className={`text-xs ${muted}`}>
+            {weekTasks.length} scheduled task{weekTasks.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-7 gap-1.5">
+          {Array.from({ length: 7 }, (_, index) => {
+            const day = new Date(weekStart);
+            day.setDate(weekStart.getDate() + index);
+            const key = localDateString(day);
+            const dayTasks = weekTasks.filter((task) => task.planned_for === key);
+            const isToday = key === today;
+
+            return (
+              <div
+                key={key}
+                className={`min-w-0 rounded-xl p-2 text-center ${
+                  isToday
+                    ? "bg-[#492E25] text-[#F7E9D8]"
+                    : "bg-[#F3EADF] dark:bg-[#302820]"
+                }`}
+              >
+                <p className="text-[10px] opacity-75">
+                  {day.toLocaleDateString(undefined, { weekday: "short" })}
+                </p>
+                <p className="mt-1 text-sm font-bold">{day.getDate()}</p>
+                <p className="mt-1 text-[10px]">
+                  {dayTasks.length} task{dayTasks.length === 1 ? "" : "s"}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <form onSubmit={addTask} className={`${shell} space-y-3 p-5`}>
-        <h2 className="font-bold">Add a study task</h2>
+        <div>
+          <p className={`text-xs font-medium ${muted}`}>BUILD YOUR PLAN</p>
+          <h2 className="mt-1 font-bold">Add a study task</h2>
+        </div>
 
         <input
           className={field}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="Task title"
+          placeholder="What do you need to study?"
           required
           maxLength={180}
         />
@@ -837,26 +1059,32 @@ function StudyPlanner() {
           className={`${field} min-h-20 py-3`}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Description (optional)"
+          placeholder="Add chapters, topics or notes (optional)"
         />
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <input
-            className={field}
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-
-          <input
-            className={field}
-            type="number"
-            min="1"
-            max="1440"
-            value={minutes}
-            onChange={(e) => setMinutes(e.target.value)}
-            placeholder="Estimated minutes"
-          />
+          <label className={`space-y-1 text-xs ${muted}`}>
+            <span>Target date</span>
+            <input
+              className={field}
+              type="date"
+              min={today}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </label>
+          <label className={`space-y-1 text-xs ${muted}`}>
+            <span>Estimated study time (minutes)</span>
+            <input
+              className={field}
+              type="number"
+              min="1"
+              max="1440"
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+              required
+            />
+          </label>
         </div>
 
         <button className={button} disabled={saving}>
@@ -867,64 +1095,127 @@ function StudyPlanner() {
 
       {error && <ErrorMessage message={error} />}
 
-      {tasks.length === 0 ? (
-        <Empty
-          title="Your planner is clear"
-          text="Add your first task to start organising your study routine."
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-bold">Your study tasks</h2>
+            <p className={`text-xs ${muted}`}>
+              Filter, search and track your learning goals.
+            </p>
+          </div>
+          <span className={`text-xs ${muted}`}>{filteredTasks.length} shown</span>
+        </div>
+
+        <input
+          className={field}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search tasks..."
+          aria-label="Search study tasks"
         />
-      ) : (
-        <div className="space-y-2">
-          {tasks.map((task) => (
-            <article
-              key={task.id}
-              className={`${shell} flex items-center gap-3 p-4`}
+
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {filters.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setFilter(item.key)}
+              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                filter === item.key
+                  ? "bg-[#492E25] text-[#F7E9D8]"
+                  : "border border-[#E6D9CC] bg-[#FCF8F2] dark:border-[#3B3029] dark:bg-[#211D19]"
+              }`}
             >
-              <button
-                aria-label={
-                  task.completed ? "Mark incomplete" : "Mark complete"
-                }
-                onClick={() => void toggle(task)}
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
-                  task.completed
-                    ? "border-emerald-600 bg-emerald-600 text-white"
-                    : "border-[#CDBAA8]"
-                }`}
-              >
-                {task.completed && <CheckCircle2 size={17} />}
-              </button>
-
-              <div className="min-w-0 flex-1">
-                <p
-                  className={`break-words text-sm font-semibold ${
-                    task.completed ? "line-through opacity-60" : ""
-                  }`}
-                >
-                  {task.title}
-                </p>
-
-                {task.description && (
-                  <p className={`mt-1 text-xs ${muted}`}>
-                    {task.description}
-                  </p>
-                )}
-
-                <p className={`mt-1 text-[10px] ${muted}`}>
-                  {task.planned_for || "No date"} ·{" "}
-                  {task.estimated_minutes || "—"} min
-                </p>
-              </div>
-
-              <button
-                aria-label="Delete task"
-                onClick={() => void remove(task.id)}
-                className="rounded-lg p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
-              >
-                <Trash2 size={16} />
-              </button>
-            </article>
+              {item.label} ({item.count})
+            </button>
           ))}
         </div>
-      )}
+
+        {filteredTasks.length === 0 ? (
+          <Empty
+            title={search ? "No matching tasks" : "Nothing in this view"}
+            text={
+              search
+                ? "Try another search term."
+                : "Add a task or choose another filter to see your study plan."
+            }
+          />
+        ) : (
+          <div className="space-y-2">
+            {filteredTasks.map((task) => {
+              const isOverdue =
+                !task.completed && !!task.planned_for && task.planned_for < today;
+              const isDueToday = !task.completed && task.planned_for === today;
+
+              return (
+                <article
+                  key={task.id}
+                  className={`${shell} flex items-start gap-3 p-4`}
+                >
+                  <button
+                    type="button"
+                    aria-label={task.completed ? "Mark incomplete" : "Mark complete"}
+                    onClick={() => void toggle(task)}
+                    className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border ${
+                      task.completed
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : "border-[#CDBAA8]"
+                    }`}
+                  >
+                    {task.completed && <CheckCircle2 size={17} />}
+                  </button>
+
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`break-words text-sm font-semibold ${
+                        task.completed ? "line-through opacity-60" : ""
+                      }`}
+                    >
+                      {task.title}
+                    </p>
+                    {task.description && (
+                      <p className={`mt-1 whitespace-pre-wrap break-words text-xs ${muted}`}>
+                        {task.description}
+                      </p>
+                    )}
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-lg px-2 py-1 text-[10px] font-semibold ${
+                          isOverdue
+                            ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                            : isDueToday
+                              ? "bg-[#EFE0D1] text-[#754B32] dark:bg-[#443226] dark:text-[#E7C4A5]"
+                              : "bg-[#F3EADF] text-[#806C5A] dark:bg-[#302820] dark:text-[#C5B09C]"
+                        }`}
+                      >
+                        {task.completed
+                          ? "Completed"
+                          : isOverdue
+                            ? "Overdue"
+                            : isDueToday
+                              ? "Due today"
+                              : formatDate(task.planned_for)}
+                      </span>
+                      <span className={`text-[10px] ${muted}`}>
+                        {task.estimated_minutes || "Not set"} min planned
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label="Delete task"
+                    onClick={() => void remove(task.id)}
+                    className="rounded-lg p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
