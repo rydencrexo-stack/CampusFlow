@@ -7,6 +7,9 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   ChevronUp,
+  FileCheck,
+  FileText,
+  Globe,
   GraduationCap,
   LayoutDashboard,
   MessageSquare,
@@ -14,7 +17,6 @@ import {
   Settings,
   UserRound,
   Users,
-  FileCheck,
   Megaphone,
   ClipboardList,
   Trophy,
@@ -69,6 +71,8 @@ const studentNavigation: NavigationGroup[] = [
       },
       { label: "Cybersecurity Academy", path: "/student/cybersecurity", icon: ShieldCheck },
       { label: "Certification Hub", path: "/student/certifications", icon: BookOpen },
+      { label: "AI Resume Builder", path: "/student/resume-builder", icon: FileText },
+      { label: "AI Portfolio Builder", path: "/student/portfolio-builder", icon: Globe },
     ],
   },
 ];
@@ -118,6 +122,7 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
   const location = useLocation();
   const { user, profile } = useAuth();
   const isAdmin = role === "admin";
+
   const isCentralAdmin =
     isAdmin &&
     profile?.role === "admin" &&
@@ -174,6 +179,7 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
 
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleEscape);
+
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
@@ -198,6 +204,7 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
         .is("read_at", null);
 
       if (error) throw error;
+
       setUnreadNotificationCount(count ?? 0);
     } catch (error) {
       console.error("Unable to retrieve unread notifications:", error);
@@ -211,7 +218,9 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
     }
 
     let active = true;
+
     const refresh = () => void refreshCount();
+
     refresh();
 
     window.addEventListener("focus", refresh);
@@ -235,8 +244,10 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
 
     return () => {
       active = false;
+
       window.removeEventListener("focus", refresh);
       window.removeEventListener("campusflow-notifications-updated", refresh);
+
       void supabase.removeChannel(channel);
     };
   }, [role, user?.id, refreshCount]);
@@ -250,6 +261,7 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
   const settingsPath = isAdmin ? "/admin/settings" : "/student/settings";
 
   const accentColor = isAdmin ? "text-teal-600" : "text-blue-600";
+
   const activeBackground = isAdmin
     ? "bg-teal-50 text-teal-700"
     : "bg-blue-50 text-blue-700";
@@ -279,8 +291,13 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
       >
         {({ isActive }) => (
           <>
-            <Icon size={18} className={isActive ? accentColor : "text-slate-400"} />
+            <Icon
+              size={18}
+              className={isActive ? accentColor : "text-slate-400"}
+            />
+
             <span className="flex-1">{label}</span>
+
             {badge && (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-100 px-1.5 text-[10px] font-bold text-blue-700">
                 {badge}
@@ -305,8 +322,14 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
           onClick={onClose}
           className="group flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
         >
-          <Icon size={18} strokeWidth={1.8} className="shrink-0 text-slate-400 transition group-hover:text-slate-700" />
+          <Icon
+            size={18}
+            strokeWidth={1.8}
+            className="shrink-0 text-slate-400 transition group-hover:text-slate-700"
+          />
+
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
+
           <ArrowUpRight size={14} className="shrink-0 text-slate-400" />
         </a>
       );
@@ -315,6 +338,7 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
     if (!item.path) return null;
 
     const isNotificationsItem = item.path === "/student/notifications";
+
     const dynamicBadge = isNotificationsItem
       ? unreadNotificationCount > 0
         ? unreadNotificationCount > 99
@@ -342,10 +366,14 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
               size={18}
               strokeWidth={1.8}
               className={`shrink-0 transition ${
-                isActive ? accentColor : "text-slate-400 group-hover:text-slate-700"
+                isActive
+                  ? accentColor
+                  : "text-slate-400 group-hover:text-slate-700"
               }`}
             />
+
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
+
             {dynamicBadge && (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 px-1.5 text-[10px] font-bold text-slate-500">
                 {dynamicBadge}
@@ -383,10 +411,12 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
             >
               <GraduationCap size={23} />
             </div>
+
             <div className="min-w-0">
               <h1 className="truncate text-[17px] font-bold tracking-tight text-slate-900">
                 CampusFlow
               </h1>
+
               <p className="text-[9px] font-semibold tracking-[1.5px] text-slate-400">
                 YOUR CAMPUS. CONNECTED.
               </p>
@@ -406,20 +436,29 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
         <div className="mx-4 mt-5 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
           <div
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-              isAdmin ? "bg-teal-100 text-teal-700" : "bg-blue-100 text-blue-700"
+              isAdmin
+                ? "bg-teal-100 text-teal-700"
+                : "bg-blue-100 text-blue-700"
             }`}
           >
             {isAdmin ? <ShieldCheck size={18} /> : <GraduationCap size={18} />}
           </div>
+
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-slate-800">
               {isAdmin ? "Administration" : "Student Portal"}
             </p>
+
             <p className="mt-0.5 text-[10px] text-slate-400">
               {isAdmin ? "Administrative workspace" : "Student workspace"}
             </p>
           </div>
-          <span className={`h-2 w-2 shrink-0 rounded-full ${isAdmin ? "bg-teal-500" : "bg-blue-500"}`} />
+
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${
+              isAdmin ? "bg-teal-500" : "bg-blue-500"
+            }`}
+          />
         </div>
 
         <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-6">
@@ -428,7 +467,10 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
               <p className="mb-2 px-3 text-[9px] font-bold tracking-[1.4px] text-slate-400">
                 {group.label}
               </p>
-              <div className="space-y-1">{group.items.map(renderNavigationItem)}</div>
+
+              <div className="space-y-1">
+                {group.items.map(renderNavigationItem)}
+              </div>
             </div>
           ))}
         </nav>
@@ -460,7 +502,9 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
                     : String(unreadNotificationCount)
                   : undefined,
               )}
+
               {renderProfileMenuItem("My Profile", profilePath, UserRound)}
+
               {renderProfileMenuItem("Settings", settingsPath, Settings)}
             </div>
           )}
@@ -483,14 +527,17 @@ export default function Sidebar({ role, isOpen, onClose }: SidebarProps) {
               accent={isAdmin ? "teal" : "blue"}
               className="h-9 w-9 text-[10px]"
             />
+
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-slate-800">
                 {displayName}
               </p>
+
               <p className="mt-0.5 truncate text-[10px] text-slate-400">
                 {roleLabel}
               </p>
             </div>
+
             <ChevronUp
               size={17}
               className={`shrink-0 text-slate-400 transition-transform duration-200 ${

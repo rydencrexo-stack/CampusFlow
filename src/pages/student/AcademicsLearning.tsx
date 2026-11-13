@@ -23,6 +23,7 @@ import {
   getTimetable,
   submitAssignment,
   updateStudyTask,
+  downloadAssignmentFile,
   type AcademicAssignment,
   type AcademicQuestion,
   type AttendanceRecord,
@@ -113,6 +114,7 @@ function Empty({ title, text }: { title: string; text: string }) {
   );
 }
 
+
 function Assignments() {
   const [items, setItems] = useState<AcademicAssignment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -120,18 +122,17 @@ function Assignments() {
   const [active, setActive] = useState("all");
   const [selected, setSelected] = useState<AcademicAssignment | null>(null);
   const [answer, setAnswer] = useState("");
+  const [file, setFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState("");
+  const [success, setSuccess] = useState("");
 
   async function load() {
-    setLoading(true);
     setError("");
-
     try {
       setItems(await getAssignments());
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Unable to load assignments.",
-      );
+      setError(e instanceof Error ? e.message : "Unable to load assignments.");
     } finally {
       setLoading(false);
     }
@@ -143,24 +144,53 @@ function Assignments() {
 
   const filtered = items.filter((item) => {
     const submission = item.academic_assignment_submissions?.[0];
-
     if (active === "pending") return !submission;
     if (active === "submitted") return Boolean(submission);
-
     return true;
   });
 
+
+  async function download(path: string, key: string) {
+    setDownloading(key);
+    setError("");
+    try {
+      await downloadAssignmentFile(path);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Download failed.");
+    } finally {
+      setDownloading("");
+    }
+  }
+
   async function submit() {
-    if (!selected || !answer.trim()) return;
+    if (!selected || (!answer.trim() && !file)) {
+      setError("Write an answer or attach a file.");
+      return;
+    }
+
+    if (file) {
+      const allowed = /\.(pdf|doc|docx|ppt|pptx|txt)$/i;
+      if (!allowed.test(file.name)) {
+        setError("Choose a PDF, Word, PowerPoint or TXT file.");
+        return;
+      }
+      if (file.size > 20 * 1024 * 1024) {
+        setError("File must be 20 MB or smaller.");
+        return;
+      }
+    }
 
     setSaving(true);
     setError("");
+    setSuccess("");
 
     try {
-      await submitAssignment(selected.id, answer);
+      await submitAssignment(selected.id, answer, file);
+      await load();
       setSelected(null);
       setAnswer("");
-      await load();
+      setFile(null);
+      setSuccess("Assignment submitted successfully.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Submission failed.");
     } finally {
@@ -186,21 +216,18 @@ function Assignments() {
             </button>
           ))}
         </div>
-
-        <button
-          className={button}
-          onClick={() => void load()}
-          disabled={loading}
-        >
-          <RefreshCw
-            size={14}
-            className={loading ? "animate-spin" : ""}
-          />
+        <button className={button} onClick={() => void load()} disabled={loading}>
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
           Refresh
         </button>
       </div>
 
       {error && <ErrorMessage message={error} />}
+      {success && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          {success}
+        </div>
+      )}
 
       {loading ? (
         <div className={`${shell} flex justify-center py-14`}>
@@ -209,13 +236,15 @@ function Assignments() {
       ) : filtered.length === 0 ? (
         <Empty
           title="No assignments available"
-          text="Published assignments for your enrolled cohort will appear here."
+          text="Published assignments for your cohort will appear here."
         />
       ) : (
         <div className="space-y-3">
           {filtered.map((item) => {
-            const submission =
-              item.academic_assignment_submissions?.[0];
+            const sub = item.academic_assignment_submissions?.[0];
+            const isGraded = Boolean(
+              sub && (sub.marks_obtained !== null || sub.graded_at),
+            );
 
             return (
               <article key={item.id} className={`${shell} p-5`}>
@@ -223,47 +252,76 @@ function Assignments() {
                   <div>
                     <h3 className="font-bold">{item.title}</h3>
                     <p className="mt-1 text-xs text-[#A16E4D]">
-                      {item.academic_subjects?.subject_name ||
-                        "Academic subject"}
+                      {item.academic_subjects?.subject_name || "Academic subject"}
                     </p>
                     <p className={`mt-2 text-sm ${muted}`}>
                       {item.description || "No additional description."}
                     </p>
                   </div>
-
                   <span className="rounded-full bg-[#F0E2D3] px-3 py-1 text-xs font-semibold text-[#79543D]">
-                    {submission ? "Submitted" : "Pending"}
+                    {isGraded ? "Graded" : sub ? "Submitted" : "Pending"}
                   </span>
                 </div>
 
                 <div className={`mt-4 flex flex-wrap gap-4 text-xs ${muted}`}>
                   <span>
-                    Due:{" "}
-                    {item.due_at
-                      ? new Date(item.due_at).toLocaleString()
-                      : "Not specified"}
+                    Due: {item.due_at ? new Date(item.due_at).toLocaleString() : "Not specified"}
                   </span>
                   <span>
-                    Marks: {item.total_marks ?? "Not specified"}
+                    Maximum marks: {item.max_marks ?? item.total_marks ?? "Not specified"}
                   </span>
                 </div>
 
-                {submission ? (
-                  <p className="mt-4 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    Submitted{" "}
-                    {new Date(submission.submitted_at).toLocaleString()}
-                    {submission.marks_obtained !== null &&
-                      ` Â· Marks: ${submission.marks_obtained}`}
-                  </p>
-                ) : (
+                {item.attachment_path && (
+                  <button
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl border border-[#E6D9CC] px-3 py-2 text-xs font-semibold"
+                    disabled={downloading === item.id}
+                    onClick={() => void download(item.attachment_path!, item.id)}
+                  >
+                    <Download size={14} />
+                    {downloading === item.id ? "Downloading..." : "Download faculty attachment"}
+                  </button>
+                )}
+
+                {sub && (
+                  <div className="mt-4 rounded-xl bg-[#F3EAE1] p-3 dark:bg-[#302820]">
+                    <p className="text-xs font-semibold">
+                      Submitted: {new Date(sub.submitted_at).toLocaleString()}
+                    </p>
+                    {sub.file_path && (
+                      <button
+                        className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-[#985D3D]"
+                        disabled={downloading === sub.id}
+                        onClick={() => void download(sub.file_path!, sub.id)}
+                      >
+                        <Download size={14} />
+                        Download my submission
+                      </button>
+                    )}
+                    {sub.marks_obtained !== null && (
+                      <p className="mt-3 text-sm font-bold text-emerald-700">
+                        Marks: {sub.marks_obtained} / {item.max_marks ?? item.total_marks ?? "—"}
+                      </p>
+                    )}
+                    {(sub.feedback || sub.faculty_feedback) && (
+                      <p className="mt-2 whitespace-pre-wrap text-xs">
+                        Faculty feedback: {sub.feedback || sub.faculty_feedback}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {!isGraded && (
                   <button
                     className={`${button} mt-4`}
                     onClick={() => {
                       setSelected(item);
-                      setAnswer("");
+                      setAnswer(sub?.submission_text ?? "");
+                      setFile(null);
+                      setError("");
                     }}
                   >
-                    Submit work
+                    {sub ? "Update submission" : "Submit work"}
                   </button>
                 )}
               </article>
@@ -273,31 +331,58 @@ function Assignments() {
       )}
 
       {selected && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-          <div className={`${shell} w-full max-w-xl p-5`}>
-            <h2 className="text-lg font-bold">
-              Submit: {selected.title}
-            </h2>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/50 p-4">
+          <div className={`${shell} my-auto w-full max-w-xl p-5`}>
+            <h2 className="text-lg font-bold">{selected.title}</h2>
+            {selected.instructions && (
+              <div className="mt-3 rounded-xl bg-[#F3EAE1] p-3 text-sm dark:bg-[#302820]">
+                <p className="font-semibold">Faculty instructions</p>
+                <p className="mt-2 whitespace-pre-wrap">{selected.instructions}</p>
+              </div>
+            )}
 
+            <label className="mt-4 block text-sm font-semibold">
+              Written answer
+            </label>
             <textarea
-              className={`${field} mt-4 min-h-36 py-3`}
+              className={`${field} mt-2 min-h-32 py-3`}
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Write your answer or submission notes..."
+              placeholder="Write your answer..."
             />
 
-            <div className="mt-4 flex justify-end gap-2">
+            <label className="mt-4 block text-sm font-semibold">
+              Attach PDF / Word / PowerPoint / TXT
+            </label>
+            <input
+              type="file"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.txt"
+              className={`${field} mt-2 py-2`}
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            {file && (
+              <p className={`mt-2 text-xs ${muted}`}>
+                Selected: {file.name}
+              </p>
+            )}
+            <p className={`mt-1 text-xs ${muted}`}>
+              Maximum file size: 20 MB.
+            </p>
+
+            {error && <div className="mt-3"><ErrorMessage message={error} /></div>}
+
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 className="rounded-xl border px-4 py-2 text-xs"
+                disabled={saving}
                 onClick={() => setSelected(null)}
               >
                 Cancel
               </button>
-
               <button
                 className={button}
                 onClick={() => void submit()}
-                disabled={saving || !answer.trim()}
+                disabled={saving || (!answer.trim() && !file)}
               >
                 {saving ? "Submitting..." : "Submit assignment"}
               </button>
@@ -308,6 +393,7 @@ function Assignments() {
     </div>
   );
 }
+
 
 function Timetable() {
   const [items, setItems] = useState<TimetableEntry[]>([]);
@@ -351,7 +437,7 @@ function Timetable() {
       ) : (
         days.map((day, index) => {
           const entries = items.filter(
-            (item) => item.day_of_week === index + 1,
+            (item) => item.weekday === index + 1,
           );
 
           if (!entries.length) return null;
@@ -372,14 +458,14 @@ function Timetable() {
                           "Subject"}
                       </p>
                       <p className={`mt-1 text-xs ${muted}`}>
-                        {entry.faculty_name || "Class"} Â·{" "}
+                        {entry.session_type || "Class"} ·{" "}
                         {entry.room || "Room not specified"}
                       </p>
                     </div>
 
                     <p className="text-xs font-semibold">
-                      {entry.start_time.slice(0, 5)} â€“{" "}
-                      {entry.end_time.slice(0, 5)}
+                      {entry.starts_at.slice(0, 5)} –{" "}
+                      {entry.ends_at.slice(0, 5)}
                     </p>
                   </div>
                 ))}
@@ -452,12 +538,12 @@ function ExamPreparation() {
               <h3 className="mt-3 font-bold">{item.title}</h3>
 
               <p className={`mt-1 text-xs ${muted}`}>
-                {item.academic_subjects?.subject_name || "Subject"} Â·{" "}
+                {item.academic_subjects?.subject_name || "Subject"} ·{" "}
                 {item.exam_year || "Year not specified"}
               </p>
 
               <p className={`mt-3 text-xs ${muted}`}>
-                {item.resource_type.replaceAll("_", " ")} Â· Source:{" "}
+                {item.resource_type.replaceAll("_", " ")} · Source:{" "}
                 {item.source_name}
               </p>
 
@@ -555,7 +641,7 @@ function QuestionBank() {
           <article key={item.id} className={`${shell} p-5`}>
             <div className="flex flex-wrap justify-between gap-2">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#A47758]">
-                {item.topic || "General"} Â· {item.difficulty}
+                {item.topic || "General"} · {item.difficulty}
               </span>
 
               <span className={`text-[10px] ${muted}`}>
@@ -606,9 +692,9 @@ function QuestionBank() {
             )}
 
             <p className={`mt-3 text-[10px] ${muted}`}>
-              {item.academic_subjects?.subject_name || "Subject"} Â·{" "}
+              {item.academic_subjects?.subject_name || "Subject"} ·{" "}
               {item.marks ?? "Marks not specified"} marks
-              {item.source_reference ? ` Â· ${item.source_reference}` : ""}
+              {item.source_reference ? ` · ${item.source_reference}` : ""}
             </p>
           </article>
         ))
@@ -668,7 +754,7 @@ function Attendance() {
         </p>
 
         <p className="mt-2 text-3xl font-bold">
-          {percentage === null ? "â€”" : `${percentage}%`}
+          {percentage === null ? "—" : `${percentage}%`}
         </p>
 
         <p className={`mt-1 text-xs ${muted}`}>
@@ -701,7 +787,7 @@ function Attendance() {
 
                 <p className={`mt-1 text-xs ${muted}`}>
                   {new Date(item.class_date).toLocaleDateString()}
-                  {item.remarks ? ` Â· ${item.remarks}` : ""}
+                  {item.remarks ? ` · ${item.remarks}` : ""}
                 </p>
               </div>
 
@@ -940,7 +1026,10 @@ function StudyPlanner() {
             { label: "Total tasks", value: tasks.length },
             { label: "Pending", value: pending },
             { label: "Overdue", value: overdue },
-            { label: "Study time left", value: `${Math.floor(plannedMinutes / 60)}h ${plannedMinutes % 60}m` },
+            {
+              label: "Study time left",
+              value: `${Math.floor(plannedMinutes / 60)}h ${plannedMinutes % 60}m`,
+            },
           ].map((item) => (
             <div key={item.label} className="rounded-xl bg-[#F3EADF] p-3 dark:bg-[#302820]">
               <p className={`text-[11px] ${muted}`}>{item.label}</p>

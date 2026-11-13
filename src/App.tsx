@@ -46,6 +46,9 @@ import SettingsPage from "./pages/shared/Settings";
 
 import Landing from "./pages/Landing";
 
+import FacultyWorkspace from "./pages/faculty/FacultyWorkspace";
+import FacultyModuleRouter from "./pages/faculty/FacultyModuleRouter";
+
 import Register from "./pages/student/Register";
 import Login from "./pages/student/Login";
 import ForgotPassword from "./pages/student/ForgotPassword";
@@ -62,6 +65,9 @@ import Profile from "./pages/student/Profile";
 import Calendar from "./pages/student/Calendar";
 import CertificationHub from "./pages/student/CertificationHub";
 import CybersecurityAcademy from "./pages/student/CybersecurityAcademy";
+
+import ResumeBuilder from "./pages/student/ResumeBuilder";
+import PortfolioBuilder from "./pages/student/PortfolioBuilder";
 
 import AcademicsLearning from "./pages/student/AcademicsLearning";
 import AcademicsAI from "./pages/student/AcademicsAI";
@@ -94,7 +100,6 @@ import {
 
 const ADMIN_ROLES: CampusUserRole[] = [
   "admin",
-  "faculty",
   "hackathon-head",
   "resource-manager",
   "verification-admin",
@@ -111,6 +116,10 @@ function getHomePath(profile: CampusProfile): string {
 
   if (profile.role === "student") {
     return "/student/dashboard";
+  }
+
+  if (profile.role === "faculty") {
+    return "/faculty";
   }
 
   return "/admin/overview";
@@ -330,13 +339,13 @@ function PublicOnly() {
 }
 
 // =====================================================
-// STUDENT AND ADMIN ROUTE PROTECTION
+// STUDENT, FACULTY AND ADMIN ROUTE PROTECTION
 // =====================================================
 
 function ProtectedRoute({
   role,
 }: {
-  role: "student" | "admin";
+  role: "student" | "admin" | "faculty";
 }) {
   const location = useLocation();
   const { user, loading } = useAuth();
@@ -363,7 +372,7 @@ function ProtectedRoute({
 function ProtectedProfileContent({
   role,
 }: {
-  role: "student" | "admin";
+  role: "student" | "admin" | "faculty";
 }) {
   const { user, profile } = useAuth();
 
@@ -385,6 +394,10 @@ function ProtectedProfileContent({
   }
 
   if (role === "student" && profile.role !== "student") {
+    return <Navigate to={getHomePath(profile)} replace />;
+  }
+
+  if (role === "faculty" && profile.role !== "faculty") {
     return <Navigate to={getHomePath(profile)} replace />;
   }
 
@@ -907,52 +920,51 @@ function AcademicsHome() {
   return (
     <div className="space-y-8">
       {/* ACADEMICS HEADER */}
-<section>
-  <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#986B49] dark:text-[#D0A47D]">
-    YOUR LEARNING SPACE
-  </p>
+      <section>
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#986B49] dark:text-[#D0A47D]">
+          YOUR LEARNING SPACE
+        </p>
 
-  <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#49382B] dark:text-[#F0E3D4] sm:text-4xl">
-    Academics<span className="text-[#A96540]">.</span>
-  </h1>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#49382B] dark:text-[#F0E3D4] sm:text-4xl">
+          Academics<span className="text-[#A96540]">.</span>
+        </h1>
 
-  <p className="mt-2 text-sm text-[#765F4B] dark:text-[#BDA991]">
-    Everything you need to stay ahead in your academic journey.
-  </p>
-</section>
+        <p className="mt-2 text-sm text-[#765F4B] dark:text-[#BDA991]">
+          Everything you need to stay ahead in your academic journey.
+        </p>
+      </section>
 
-{/* WELCOME CARD */}
-<section className="relative overflow-hidden rounded-[28px] border border-[#6C4937]/20 bg-[#422C24] p-6 text-[#F9EDE0] shadow-sm sm:p-9">
-  <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border border-[#A87B5D]/30" />
-  <div className="pointer-events-none absolute -right-4 -top-8 h-44 w-44 rounded-full border border-[#A87B5D]/30" />
+      {/* WELCOME CARD */}
+      <section className="relative overflow-hidden rounded-[28px] border border-[#6C4937]/20 bg-[#422C24] p-6 text-[#F9EDE0] shadow-sm sm:p-9">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full border border-[#A87B5D]/30" />
+        <div className="pointer-events-none absolute -right-4 -top-8 h-44 w-44 rounded-full border border-[#A87B5D]/30" />
 
-  <div className="relative z-10 max-w-2xl">
-    <span className="inline-flex items-center gap-2 rounded-full border border-[#B48A6C]/40 bg-[#674535]/60 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#F0D2B5]">
-      <Sparkles size={12} />
-      Your academic workspace
-    </span>
+        <div className="relative z-10 max-w-2xl">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#B48A6C]/40 bg-[#674535]/60 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#F0D2B5]">
+            <Sparkles size={12} />
+            Your academic workspace
+          </span>
 
-    <h2 className="mt-5 text-2xl font-bold leading-tight text-[#FFF7ED] sm:text-3xl">
-      Keep learning.
-      <br />
-      Keep moving forward.
-    </h2>
+          <h2 className="mt-5 text-2xl font-bold leading-tight text-[#FFF7ED] sm:text-3xl">
+            Keep learning.
+            <br />
+            Keep moving forward.
+          </h2>
 
-    <p className="mt-3 max-w-md text-sm leading-relaxed text-[#E0CBB7]">
-      Your notes, coursework, learning resources and academic tools,
-      organised in one place.
-    </p>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-[#E0CBB7]">
+            Your notes, coursework, learning resources and academic tools,
+            organised in one place.
+          </p>
 
-    <Link
-      to="/student/academics/notes"
-      className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8B99A] bg-[#F2E4D4] px-5 py-3 text-xs font-bold !text-[#422C24] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FFF8EF] hover:shadow-md"
-    >
-      Explore notes
-      <ArrowRight size={15} />
-    </Link>
-  </div>
-</section>
-
+          <Link
+            to="/student/academics/notes"
+            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#D8B99A] bg-[#F2E4D4] px-5 py-3 text-xs font-bold !text-[#422C24] shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FFF8EF] hover:shadow-md"
+          >
+            Explore notes
+            <ArrowRight size={15} />
+          </Link>
+        </div>
+      </section>
 
       {/* ACADEMIC PROFILE */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -1083,7 +1095,7 @@ function AcademicsHome() {
                 {tool.description}
               </p>
               <p className="mt-4 text-xs font-bold text-[#985D3D] dark:text-[#E5B18A]">
-                Open tool â†’
+                Open tool →
               </p>
             </Link>
           ))}
@@ -1309,7 +1321,7 @@ function AcademicsNotes() {
                   </p>
                   <p className="mt-1 text-[10px] text-[#A08A77]">
                     {formatNoteSize(note.file_size_bytes)}
-                    {" Â· "}
+                    {" · "}
                     {note.mime_type.split("/").pop()?.toUpperCase()}
                   </p>
                 </div>
@@ -1366,6 +1378,18 @@ const studentPages = [
       "Discover free courses, paid certifications and learning resources.",
   },
   {
+    path: "resume-builder",
+    title: "AI Resume Builder",
+    description:
+      "Create, edit and export your professional resume.",
+  },
+  {
+    path: "portfolio-builder",
+    title: "AI Portfolio Builder",
+    description:
+      "Build and showcase your projects, skills and achievements.",
+  },
+  {
     path: "notifications",
     title: "Notifications",
     description:
@@ -1393,7 +1417,8 @@ const adminPages = [
   {
     path: "academics",
     title: "Academic Management",
-    description: "Manage programmes, sessions, semesters, cohorts, subjects, faculty assignments and student enrolments.",
+    description:
+      "Manage programmes, sessions, semesters, cohorts, subjects, faculty assignments and student enrolments.",
   },
   {
     path: "users",
@@ -1481,6 +1506,12 @@ function getStudentPageElement(path: string) {
     case "cybersecurity":
       return <CybersecurityAcademy />;
 
+    case "resume-builder":
+      return <ResumeBuilder />;
+
+    case "portfolio-builder":
+      return <PortfolioBuilder />;
+
     case "notifications":
       return <Notifications />;
 
@@ -1503,6 +1534,7 @@ function getAdminPageElement(path: string) {
   switch (path) {
     case "academics":
       return <AcademicManagement />;
+
     case "users":
       return <StudentManagement />;
 
@@ -1666,6 +1698,20 @@ function AppRoutes() {
         </Route>
       </Route>
 
+      {/* FACULTY */}
+      <Route element={<ProtectedRoute role="faculty" />}>
+        <Route
+          path="/faculty"
+          element={<FacultyWorkspace />}
+        />
+        {/* All faculty feature URLs are handled in FacultyModuleRouter.
+            Add future faculty modules there, not in this file. */}
+        <Route
+          path="/faculty/:module"
+          element={<FacultyModuleRouter />}
+        />
+      </Route>
+
       {/* ADMIN */}
       <Route element={<ProtectedRoute role="admin" />}>
         <Route
@@ -1736,4 +1782,3 @@ function App() {
 }
 
 export default App;
-
