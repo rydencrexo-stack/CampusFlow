@@ -1,33 +1,58 @@
-﻿# CampusFlow
+CampusFlow
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Unified College Management & Student Services Platform
 
-Currently, two official plugins are available:
+Created and owned by Atharva A. Deshmukh
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+CampusFlow is a centralized digital platform designed to connect students, faculty, administrators, and college management through one unified college ecosystem.
 
-## React Compiler
+About the Project
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Built to simplify college operations, improve communication, and make essential academic and administrative services accessible from one place.
 
-## Expanding the Oxlint configuration
+Key Features
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+* Student Dashboard and Profile Management
+* Academic Management
+* Campus Issues & Feedback
+* Announcements and Notifications
+* Career Hub and Opportunities
+* Resume Builder
+* Portfolio Builder
+* Certification Hub
+* Cybersecurity Academy with HackQuest CTF
+* Central Administration.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+Some features are under development or planned for future releases.
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Technology Stack
 
+React · TypeScript · Tailwind CSS · Supabase · Vite
+
+Project Ownership & Copyright
+
+Copyright © 2026 Atharva A. Deshmukh. All Rights Reserved.
+
+CampusFlow is an independently developed project created through significant personal effort, research, planning, design, and development.
+
+The original source code, architecture, UI/UX designs, and original documentation are the intellectual property of the project owner.
+
+No permission is granted to reproduce, redistribute, modify, publish, or commercially reuse this project’s original work without prior written permission from the copyright holder.
+
+Viewing this project does not transfer ownership or grant a license to reuse its original work.
+
+Third-party libraries, frameworks, and assets remain subject to their respective licenses.
+
+For permissions, collaborations, or enquiries, please contact the project owner.
+
+Project Owner
+
+Atharva A. Deshmukh
+
+* GitHub: https://github.com/rydencrexo-stack
+* Portfolio: https://atharvadeshmukh-dev.space
+* LinkedIn: https://www.linkedin.com/in/atharvadeshmukh-developer
+
+⸻
+
+CampusFlow — One Platform. One Campus. One Connected Experience.
