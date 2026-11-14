@@ -1988,8 +1988,8 @@ export default function CybersecurityAcademy() {
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-amber-800 dark:text-amber-300">
-                  To submit the key you need to enter submit HQ{} from the main directory of that Level.
-                </p>
+  To submit the key, enter <code>submit HQ&lt;level-key&gt;</code> from the main directory of that level.
+</p>
               </div>
             </div>
           </div>
