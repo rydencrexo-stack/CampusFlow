@@ -1984,17 +1984,11 @@ export default function CybersecurityAcademy() {
 
               <div>
                 <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-                  Browser practice environment notice
+                  How to Submit the key!!
                 </p>
 
                 <p className="mt-1 text-xs leading-5 text-amber-800 dark:text-amber-300">
-                  This terminal simulates selected Linux commands against
-                  a virtual HackQuest file system. It does not run a real
-                  Linux shell or execute the original Bash scripts.
-                  Official scores are stored in Supabase, but the simulated
-                  files and flags are delivered to the browser and can be
-                  inspected or modified. This is suitable for a practice
-                  leaderboard, not a cheat-proof competition.
+                  To submit the key you need to enter submit HQ{} from the main directory of that Level.
                 </p>
               </div>
             </div>
