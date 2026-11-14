@@ -13,8 +13,9 @@ import {
   Lock,
   Maximize2,
   Minimize2,
-  Play,
   RefreshCw,
+  Send,
+  RotateCcw,
   ShieldCheck,
   Terminal,
   Trophy,
@@ -401,6 +402,7 @@ function getDirectoryEntries(path: string, showHidden: boolean): string[] {
 
 function wildcardToRegExp(pattern: string): RegExp {
   const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+
   return new RegExp(
     `^${escaped.replace(/\*/g, ".*").replace(/\?/g, ".")}$`,
   );
@@ -807,10 +809,8 @@ export default function CybersecurityAcademy() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
-  const [viewportOffsetTop, setViewportOffsetTop] = useState(0);
-
   const [progressLoading, setProgressLoading] = useState(true);
+  const [progressRefreshing, setProgressRefreshing] = useState(false);
   const [progressError, setProgressError] = useState("");
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
@@ -839,8 +839,9 @@ export default function CybersecurityAcademy() {
 
   const terminalRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const progressRequestRef = useRef(false);
 
-  // Revoke the browser-native PDF URL when the preview closes or changes.
+  // Release the temporary PDF URL when the preview URL changes or closes.
   useEffect(() => {
     if (!certificatePreviewUrl) return;
 
@@ -849,7 +850,7 @@ export default function CybersecurityAcademy() {
     };
   }, [certificatePreviewUrl]);
 
-  // Keep the page behind the certificate dialog from scrolling.
+  // Lock background scrolling only while the certificate dialog is open.
   useEffect(() => {
     if (!certificatePreviewBlob) return;
 
@@ -875,137 +876,91 @@ export default function CybersecurityAcademy() {
     };
   }, [certificatePreviewBlob]);
 
-  // Fullscreen viewport handling.
-  // Do not listen to visualViewport scroll events: mobile keyboard movement
-  // can fire these repeatedly and cause unnecessary layout changes.
+  // Fullscreen mode uses CSS fixed positioning.
+  // No visualViewport listeners, resize listeners, or keyboard-driven
+  // JavaScript height calculations are used.
   useEffect(() => {
-    if (!isFullscreen) {
-      setViewportHeight(null);
-      setViewportOffsetTop(0);
-      return;
-    }
-
-    const viewport = window.visualViewport;
+    if (!isFullscreen) return;
 
     const previousBodyOverflow = document.body.style.overflow;
     const previousHtmlOverflow = document.documentElement.style.overflow;
-    const previousBodyOverscroll = document.body.style.overscrollBehavior;
-
-    const updateViewport = () => {
-      setViewportHeight(
-        Math.round(viewport?.height ?? window.innerHeight),
-      );
-
-      // Read offset only when the viewport resizes.
-      // Do not update it on keyboard-induced viewport scrolling.
-      setViewportOffsetTop(Math.round(viewport?.offsetTop ?? 0));
-    };
-
-    updateViewport();
 
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
-    document.body.style.overscrollBehavior = "none";
-
-    window.addEventListener("resize", updateViewport);
-    viewport?.addEventListener("resize", updateViewport);
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        if (document.activeElement === inputRef.current) {
-          inputRef.current?.blur();
-        } else {
-          setIsFullscreen(false);
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      window.removeEventListener("resize", updateViewport);
-      window.removeEventListener("keydown", handleKeyDown);
-      viewport?.removeEventListener("resize", updateViewport);
-
       document.body.style.overflow = previousBodyOverflow;
       document.documentElement.style.overflow = previousHtmlOverflow;
-      document.body.style.overscrollBehavior = previousBodyOverscroll;
     };
   }, [isFullscreen]);
 
-  // Official progress comes from Supabase, not localStorage.
-  useEffect(() => {
-    if (authLoading) return;
+  // Fetch official progress from Supabase.
+  // This function is called on initial load and only when the user
+  // explicitly requests refresh or submits a flag.
+  const refreshOfficialProgress = useCallback(async () => {
+    if (progressRequestRef.current) return;
 
-    let cancelled = false;
-
-    async function loadOfficialProgress() {
-      setProgressLoading(true);
+    if (
+      !user ||
+      profile?.role !== "student" ||
+      profile.account_status !== "active"
+    ) {
+      setCompletedLevels(0);
+      setActiveLevel(1);
+      setCwd(`${HOME}/level1`);
+      setProgressLoading(false);
+      setProgressRefreshing(false);
       setProgressError("");
+      return;
+    }
 
-      if (
-        !user ||
-        profile?.role !== "student" ||
-        profile.account_status !== "active"
-      ) {
-        setCompletedLevels(0);
-        setActiveLevel(1);
-        setCwd(`${HOME}/level1`);
-        setProgressLoading(false);
+    progressRequestRef.current = true;
+    setProgressRefreshing(true);
+    setProgressError("");
+
+    try {
+      const { data, error } = await supabase.rpc(
+        "get_my_hackquest_progress",
+      );
+
+      if (error) {
+        setProgressError(error.message);
         return;
       }
 
-      try {
-        const { data, error } = await supabase.rpc(
-          "get_my_hackquest_progress",
-        );
+      const progress = data as OfficialProgress | null;
+      const completed = Number(progress?.completed_levels ?? 0);
 
-        if (cancelled) return;
-
-        if (error) {
-          setProgressError(error.message);
-          setProgressLoading(false);
-          return;
-        }
-
-        const progress = data as OfficialProgress | null;
-        const completed = Number(progress?.completed_levels ?? 0);
-
-        if (
-          !Number.isInteger(completed) ||
-          completed < 0 ||
-          completed > 5
-        ) {
-          setProgressError(
-            "The server returned an invalid progress value.",
-          );
-          setProgressLoading(false);
-          return;
-        }
-
-        setCompletedLevels(completed);
-
-        const nextLevel = Math.min(5, completed + 1);
-
-        setActiveLevel(nextLevel);
-        setCwd(`${HOME}/level${nextLevel}`);
-        setProgressLoading(false);
-      } catch {
-        if (!cancelled) {
-          setProgressError(
-            "Could not load official progress from Supabase.",
-          );
-          setProgressLoading(false);
-        }
+      if (
+        !Number.isInteger(completed) ||
+        completed < 0 ||
+        completed > 5
+      ) {
+        setProgressError("The server returned an invalid progress value.");
+        return;
       }
+
+      setCompletedLevels(completed);
+
+      const nextLevel = Math.min(5, completed + 1);
+
+      setActiveLevel(nextLevel);
+      setCwd(`${HOME}/level${nextLevel}`);
+    } catch {
+      setProgressError("Could not load official progress from Supabase.");
+    } finally {
+      progressRequestRef.current = false;
+      setProgressLoading(false);
+      setProgressRefreshing(false);
     }
+  }, [user, profile]);
 
-    void loadOfficialProgress();
+  // One initial fetch after authentication is ready.
+  useEffect(() => {
+    if (authLoading) return;
 
-    return () => {
-      cancelled = true;
-    };
-  }, [authLoading, user, profile]);
+    void refreshOfficialProgress();
+  }, [authLoading, refreshOfficialProgress]);
 
   const fetchLeaderboard = useCallback(async () => {
     if (
@@ -1039,29 +994,21 @@ export default function CybersecurityAcademy() {
 
       setLeaderboard(rows);
     } catch {
-      setLeaderboardError(
-        "Could not contact the competition server.",
-      );
+      setLeaderboardError("Could not contact the competition server.");
     } finally {
       setLeaderboardLoading(false);
     }
   }, [user, profile]);
 
+  // Load the scoreboard when the user opens its tab.
   useEffect(() => {
     if (activeTab !== "scoreboard" || authLoading) return;
 
     void fetchLeaderboard();
   }, [activeTab, authLoading, fetchLeaderboard]);
 
-  // Auto-scroll only when terminal output changes.
-  // Viewport resizing from the mobile keyboard must NOT trigger scrolling.
-  useEffect(() => {
-    const terminal = terminalRef.current;
-
-    if (!terminal) return;
-
-    terminal.scrollTop = terminal.scrollHeight;
-  }, [output, isFullscreen]);
+  // Do not scroll or focus the terminal when its output or viewport changes.
+  // This prevents the terminal from stealing focus from the mobile keyboard.
 
   const score = completedLevels * 100;
   const progressPercent = (completedLevels / 5) * 100;
@@ -1108,9 +1055,7 @@ export default function CybersecurityAcademy() {
         import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
       if (!supabaseUrl || !publishableKey) {
-        throw new Error(
-          "CampusFlow Supabase configuration is missing.",
-        );
+        throw new Error("CampusFlow Supabase configuration is missing.");
       }
 
       const response = await fetch(
@@ -1243,11 +1188,16 @@ export default function CybersecurityAcademy() {
 
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
   }
-
   async function runCommand(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (progressLoading || isSubmitting || !isEligibleStudent) return;
+    if (
+      progressLoading ||
+      isSubmitting ||
+      !isEligibleStudent
+    ) {
+      return;
+    }
 
     const typed = command.trim();
     if (!typed) return;
@@ -1257,11 +1207,6 @@ export default function CybersecurityAcademy() {
     if (result.clear) {
       setOutput([]);
       setCommand("");
-
-      requestAnimationFrame(() => {
-        inputRef.current?.focus();
-      });
-
       return;
     }
 
@@ -1349,6 +1294,8 @@ export default function CybersecurityAcademy() {
           "",
         ]);
 
+        // Refresh official progress and leaderboard after acceptance.
+        void refreshOfficialProgress();
         void fetchLeaderboard();
       } catch {
         setOutput((previous) => [
@@ -1374,9 +1321,9 @@ export default function CybersecurityAcademy() {
       }
     }
 
-    // Keep the command field ready for the next command.
+    // Keep the command field ready without scrolling the page.
     requestAnimationFrame(() => {
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
     });
   }
 
@@ -1395,7 +1342,7 @@ export default function CybersecurityAcademy() {
     ]);
 
     requestAnimationFrame(() => {
-      inputRef.current?.focus();
+      inputRef.current?.focus({ preventScroll: true });
     });
   }
 
@@ -1412,18 +1359,18 @@ export default function CybersecurityAcademy() {
     ]);
 
     setCommand("");
-
-    requestAnimationFrame(() => {
-      inputRef.current?.focus();
-    });
   }
 
   function toggleFullscreen() {
-    if (isFullscreen) {
-      inputRef.current?.blur();
-      setIsFullscreen(false);
-    } else {
-      setIsFullscreen(true);
+    setIsFullscreen((previous) => !previous);
+  }
+
+  // Explicit refresh action: fetch official progress from the server.
+  async function handleManualRefresh() {
+    await refreshOfficialProgress();
+
+    if (activeTab === "scoreboard") {
+      await fetchLeaderboard();
     }
   }
 
@@ -1433,8 +1380,6 @@ export default function CybersecurityAcademy() {
         ? "bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950"
         : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
     }`;
-
-  const terminalHeight = viewportHeight ?? window.innerHeight;
 
   return (
     <div className="min-h-full space-y-6 p-4 md:p-6">
@@ -1490,11 +1435,27 @@ export default function CybersecurityAcademy() {
             </p>
           </div>
 
-          <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-            {progressLoading
-              ? "Loading…"
-              : `${Math.round(progressPercent)}%`}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+              {progressLoading
+                ? "Loading…"
+                : `${Math.round(progressPercent)}%`}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => void handleManualRefresh()}
+              disabled={progressLoading || progressRefreshing}
+              title="Refresh official progress"
+              aria-label="Refresh official progress"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              <RefreshCw
+                size={15}
+                className={progressRefreshing ? "animate-spin" : ""}
+              />
+            </button>
+          </div>
         </div>
 
         <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
@@ -1744,114 +1705,88 @@ export default function CybersecurityAcademy() {
             <div
               className={`min-w-0 overflow-hidden border border-slate-800 bg-[#0b1220] shadow-lg ${
                 isFullscreen
-                  ? "fixed z-[1000] flex flex-col rounded-none"
+                  ? "fixed inset-0 z-[1000] flex flex-col rounded-none"
                   : "rounded-xl"
               }`}
               style={
                 isFullscreen
                   ? {
-                      top: `${viewportOffsetTop}px`,
-                      left: 0,
-                      width: "100vw",
-                      height: `${terminalHeight}px`,
-                      maxHeight: `${terminalHeight}px`,
+                      height: "100dvh",
+                      maxHeight: "100dvh",
                     }
                   : undefined
               }
             >
-              {/* TERMINAL HEADER */}
-              <div className="flex shrink-0 flex-col gap-3 border-b border-white/10 bg-slate-900 px-4 py-3 pt-[calc(12px+env(safe-area-inset-top))] sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-center gap-3">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-700 bg-[#111c2d] px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2">
                   <div className="flex gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
                     <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
                   </div>
 
                   <span className="truncate text-xs font-medium text-slate-300">
-                    player@hackquest: {LEVELS[activeLevel - 1].title}
+                    HackQuest — Level {activeLevel}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2 self-end sm:self-auto">
-                  <span className="rounded bg-emerald-400/10 px-2 py-1 text-[10px] font-semibold text-emerald-300">
-                    LEVEL {activeLevel}/5
-                  </span>
-
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={resetTerminal}
-                    className="rounded-md p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
                     title="Reset terminal view"
                     aria-label="Reset terminal view"
+                    className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-700 hover:text-white"
                   >
-                    <RefreshCw size={15} />
+                    <RotateCcw size={16} />
                   </button>
 
                   <button
                     type="button"
                     onClick={toggleFullscreen}
-                    className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-                    title={
-                      isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
-                    }
-                    aria-label={
-                      isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
-                    }
+                    title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                    aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+                    className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-700 hover:text-white"
                   >
                     {isFullscreen ? (
-                      <Minimize2 size={17} />
+                      <Minimize2 size={16} />
                     ) : (
-                      <Maximize2 size={17} />
+                      <Maximize2 size={16} />
                     )}
-
-                    <span className="text-xs sm:hidden">
-                      {isFullscreen ? "Exit" : "Full screen"}
-                    </span>
                   </button>
                 </div>
               </div>
 
-              {/* TERMINAL OUTPUT */}
               <div
                 ref={terminalRef}
-                onClick={() => inputRef.current?.focus()}
-                className={`min-h-0 overflow-y-auto overscroll-contain px-4 py-4 font-mono text-[12px] leading-6 text-emerald-100 sm:text-[13px] ${
-                  isFullscreen ? "flex-1" : "h-[360px] sm:h-[430px]"
-                }`}
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 font-mono text-xs leading-6 text-emerald-300 sm:text-sm"
                 style={{
                   WebkitOverflowScrolling: "touch",
-                  overflowAnchor: "none",
+                  touchAction: "pan-y",
                 }}
-                role="log"
-                aria-live="polite"
-                aria-label="HackQuest terminal output"
               >
                 {output.map((line, index) => (
                   <div
-                    key={`${index}-${line.slice(0, 12)}`}
-                    className={`min-h-5 whitespace-pre-wrap break-words ${
-                      line.startsWith("player@")
-                        ? "font-semibold text-emerald-400"
-                        : line.includes("ACCEPTED!")
-                          ? "font-bold text-yellow-300"
-                          : line.startsWith("bash:") ||
-                              line.startsWith("Submission rejected:")
-                            ? "text-red-300"
-                            : "text-slate-200"
-                    }`}
+                    key={`${index}-${line}`}
+                    className="min-h-[1.5rem] whitespace-pre-wrap break-words"
                   >
-                    {line || "\u00a0"}
+                    {line || "\u00A0"}
                   </div>
                 ))}
+
+                {isSubmitting && (
+                  <div className="mt-2 flex items-center gap-2 text-amber-300">
+                    <LoaderCircle size={14} className="animate-spin" />
+                    Verifying flag with competition server…
+                  </div>
+                )}
               </div>
 
-              {/* COMMAND INPUT */}
               <form
                 onSubmit={runCommand}
-                className="sticky bottom-0 flex shrink-0 items-center gap-2 border-t border-white/10 bg-slate-900 px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
+                className="flex shrink-0 items-center gap-2 border-t border-slate-700 bg-[#111c2d] px-3 py-3"
               >
-                <span className="shrink-0 font-mono text-xs font-bold text-emerald-400">
+                <span className="shrink-0 font-mono text-xs text-emerald-400">
                   $
                 </span>
 
@@ -1859,49 +1794,37 @@ export default function CybersecurityAcademy() {
                   ref={inputRef}
                   value={command}
                   onChange={(event) => setCommand(event.target.value)}
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="send"
-                  placeholder={
-                    progressLoading
-                      ? "Loading official progress…"
-                      : isSubmitting
-                        ? "Submitting flag…"
-                        : "Enter a Linux command…"
-                  }
                   disabled={
                     progressLoading ||
                     isSubmitting ||
                     !isEligibleStudent
                   }
-                  className="min-w-0 flex-1 bg-transparent font-mono text-sm text-white caret-white outline-none placeholder:text-slate-500 disabled:opacity-50"
-                  style={{
-                    color: "#FFFFFF",
-                    WebkitTextFillColor: "#FFFFFF",
-                    caretColor: "#FFFFFF",
-                    opacity: 1,
-                  }}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="send"
+                  aria-label="Terminal command"
+                  placeholder={
+                    isSubmitting
+                      ? "Verifying flag…"
+                      : "Enter command..."
+                  }
+                  className="min-w-0 flex-1 bg-transparent py-1 font-mono text-base text-white outline-none placeholder:text-slate-500 disabled:opacity-50"
                 />
 
                 <button
                   type="submit"
                   disabled={
+                    !command.trim() ||
                     progressLoading ||
                     isSubmitting ||
-                    !isEligibleStudent ||
-                    !command.trim()
+                    !isEligibleStudent
                   }
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="Run command"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {isSubmitting ? (
-                    <RefreshCw size={14} className="animate-spin" />
-                  ) : (
-                    <Play size={14} />
-                  )}
-
-                  {isSubmitting ? "Submitting" : "Run"}
+                  <Send size={15} />
                 </button>
               </form>
             </div>
