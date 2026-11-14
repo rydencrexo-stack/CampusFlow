@@ -13,12 +13,13 @@ import {
   Lock,
   Maximize2,
   Minimize2,
+  Play,
   RefreshCw,
-  Send,
   RotateCcw,
   ShieldCheck,
   Terminal,
   Trophy,
+  Unlock,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -1384,44 +1385,43 @@ export default function CybersecurityAcademy() {
   return (
     <div className="min-h-full space-y-6 p-4 md:p-6">
       {/* HEADER */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 p-6 text-white shadow-sm dark:border-slate-800 md:p-8">
-        <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-emerald-400/10 blur-3xl" />
+    <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 p-6 text-white shadow-sm dark:border-slate-800 md:p-8">
+  <div className="absolute -right-10 -top-16 h-56 w-56 rounded-full bg-emerald-400/10 blur-3xl" />
 
-        <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-semibold tracking-wide text-emerald-300">
-              <ShieldCheck size={14} />
-              CAMPUSFLOW CYBERSECURITY ACADEMY
-            </div>
-
-            <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-              Learn. Explore. Defend.
-            </h1>
-
-            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-              Practice Linux fundamentals and cybersecurity investigation
-              through the five HackQuest missions.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
-            <div className="rounded-lg bg-emerald-400/15 p-3 text-emerald-300">
-              <Trophy size={25} />
-            </div>
-
-            <div>
-              <p className="text-xs text-slate-400">
-                Official competition points
-              </p>
-              <p className="text-2xl font-bold">{score}</p>
-              <p className="text-xs text-slate-400">
-                {completedLevels}/5 levels completed
-              </p>
-            </div>
-          </div>
-        </div>
+  <div className="relative z-10 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+    <div>
+      <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-semibold tracking-wide text-emerald-300">
+        <ShieldCheck size={14} />
+        CAMPUSFLOW CYBERSECURITY ACADEMY
       </div>
 
+      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+        Learn. Explore. Defend.
+      </h1>
+
+      <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
+        Practice Linux fundamentals and cybersecurity investigation
+        through the five HackQuest missions.
+      </p>
+    </div>
+
+    <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
+      <div className="rounded-lg bg-emerald-400/15 p-3 text-emerald-300">
+        <Trophy size={25} />
+      </div>
+
+      <div>
+        <p className="text-xs text-slate-400">
+          Official competition points
+        </p>
+        <p className="text-2xl font-bold">{score}</p>
+        <p className="text-xs text-slate-400">
+          {completedLevels}/5 levels completed
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
       {/* PROGRESS */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -1765,14 +1765,107 @@ export default function CybersecurityAcademy() {
                   touchAction: "pan-y",
                 }}
               >
-                {output.map((line, index) => (
-                  <div
-                    key={`${index}-${line}`}
-                    className="min-h-[1.5rem] whitespace-pre-wrap break-words"
-                  >
-                    {line || "\u00A0"}
-                  </div>
-                ))}
+                {output.map((line, index) => {
+  const isCommand = line.startsWith("player@");
+  const isAccepted = line.includes("ACCEPTED!");
+  const isPoints = line.startsWith("Total points:");
+  const isUnlocked = line.includes("now unlocked");
+  const isCongratulations = line.includes("Congratulations!");
+  const isError =
+    line.startsWith("bash:") ||
+    line.startsWith("Submission rejected:") ||
+    line.startsWith("Submission failed:");
+  const isSeparator = line.startsWith("---");
+
+  if (isAccepted) {
+    return (
+      <div
+        key={`${index}-${line}`}
+        className="my-3 rounded-xl border border-emerald-400/40 bg-emerald-400/10 p-4 shadow-lg shadow-emerald-950/20"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-400/20 text-emerald-300">
+            <CheckCircle2 size={25} />
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold tracking-[0.2em] text-emerald-300">
+              MISSION ACCOMPLISHED
+            </p>
+            <p className="mt-1 text-lg font-black tracking-wide text-emerald-300">
+              {line}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isPoints) {
+    return (
+      <div
+        key={`${index}-${line}`}
+        className="my-2 flex items-center gap-3 rounded-lg border border-amber-400/30 bg-amber-400/10 px-4 py-3"
+      >
+        <Trophy size={21} className="text-amber-300" />
+        <span className="text-sm font-bold text-amber-200">
+          {line}
+        </span>
+        <span className="ml-auto text-xs font-black text-amber-300">
+          +100 XP
+        </span>
+      </div>
+    );
+  }
+
+  if (isUnlocked) {
+    return (
+      <div
+        key={`${index}-${line}`}
+        className="my-2 flex items-center gap-2 rounded-lg bg-cyan-400/10 px-3 py-2 text-sm font-semibold text-cyan-300"
+      >
+        <Unlock size={16} />
+        {line}
+      </div>
+    );
+  }
+
+  if (isCongratulations) {
+    return (
+      <div
+        key={`${index}-${line}`}
+        className="my-3 rounded-xl border border-yellow-400/40 bg-yellow-400/10 p-4 text-center"
+      >
+        <Trophy size={30} className="mx-auto mb-2 text-yellow-300" />
+        <p className="text-lg font-black text-yellow-200">
+          {line}
+        </p>
+        <p className="mt-1 text-xs text-yellow-100/70">
+          All five missions completed.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      key={`${index}-${line}`}
+      className={`min-h-5 whitespace-pre-wrap break-words ${
+        isCommand
+          ? "font-bold text-emerald-300"
+          : isError
+            ? "font-medium text-red-400"
+            : isSeparator
+              ? "text-slate-600"
+              : line.includes("Official competition")
+                ? "text-emerald-200"
+                : "text-slate-300"
+      }`}
+    >
+      {line || "\u00A0"}
+    </div>
+  );
+})}
 
                 {isSubmitting && (
                   <div className="mt-2 flex items-center gap-2 text-amber-300">
@@ -1783,50 +1876,71 @@ export default function CybersecurityAcademy() {
               </div>
 
               <form
-                onSubmit={runCommand}
-                className="flex shrink-0 items-center gap-2 border-t border-slate-700 bg-[#111c2d] px-3 py-3"
-              >
-                <span className="shrink-0 font-mono text-xs text-emerald-400">
-                  $
-                </span>
+  onSubmit={runCommand}
+  className="flex shrink-0 items-center gap-3 border-t border-emerald-500/20 bg-[#080f1c] px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] sm:px-5"
+>
+  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-400/20 bg-emerald-400/10">
+    <Terminal size={17} className="text-emerald-400" />
+  </div>
 
-                <input
-                  ref={inputRef}
-                  value={command}
-                  onChange={(event) => setCommand(event.target.value)}
-                  disabled={
-                    progressLoading ||
-                    isSubmitting ||
-                    !isEligibleStudent
-                  }
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="send"
-                  aria-label="Terminal command"
-                  placeholder={
-                    isSubmitting
-                      ? "Verifying flag…"
-                      : "Enter command..."
-                  }
-                  className="min-w-0 flex-1 bg-transparent py-1 font-mono text-base text-white outline-none placeholder:text-slate-500 disabled:opacity-50"
-                />
+  <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-slate-700 bg-[#101d2e] px-3 py-2.5 focus-within:border-emerald-400/70 focus-within:ring-1 focus-within:ring-emerald-400/30">
+    <span className="shrink-0 font-mono font-bold text-emerald-400">
+      $
+    </span>
 
-                <button
-                  type="submit"
-                  disabled={
-                    !command.trim() ||
-                    progressLoading ||
-                    isSubmitting ||
-                    !isEligibleStudent
-                  }
-                  aria-label="Run command"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500 text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <Send size={15} />
-                </button>
-              </form>
+    <input
+      ref={inputRef}
+      value={command}
+      onChange={(event) => setCommand(event.target.value)}
+      autoComplete="off"
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
+      enterKeyHint="send"
+      placeholder={
+        progressLoading
+          ? "Loading mission..."
+          : isSubmitting
+            ? "Verifying flag..."
+            : "Enter a command..."
+      }
+      disabled={
+        progressLoading ||
+        isSubmitting ||
+        !isEligibleStudent
+      }
+      aria-label="HackQuest terminal command"
+      className="!min-w-0 !flex-1 !border-0 !bg-transparent !p-0 !font-mono !text-base !font-medium !text-white !outline-none !ring-0 !placeholder:text-slate-500 disabled:opacity-50"
+      style={{
+        color: "#ffffff",
+        WebkitTextFillColor: "#ffffff",
+        caretColor: "#34d399",
+        opacity: 1,
+      }}
+    />
+  </div>
+
+  <button
+    type="submit"
+    disabled={
+      progressLoading ||
+      isSubmitting ||
+      !isEligibleStudent ||
+      !command.trim()
+    }
+    className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-400 px-4 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-500/10 transition hover:bg-emerald-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+  >
+    {isSubmitting ? (
+      <LoaderCircle size={16} className="animate-spin" />
+    ) : (
+      <Play size={16} />
+    )}
+
+    <span className="hidden sm:inline">
+      {isSubmitting ? "Checking" : "Run"}
+    </span>
+  </button>
+</form>
             </div>
           </div>
 
