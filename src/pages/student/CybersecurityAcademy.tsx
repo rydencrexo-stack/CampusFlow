@@ -51,7 +51,6 @@ type LeaderboardEntry = {
   student_name: string;
   completed_levels: number;
   points: number;
-  // Computed by Supabase from auth.uid(); student UUIDs are not exposed.
   is_current_user: boolean;
 };
 
@@ -94,14 +93,15 @@ const LEVELS: Level[] = [
     id: 5,
     title: "The Final Vault",
     difficulty: "Advanced",
-    description: "Use your previous investigation skills to recover the final flag.",
+    description:
+      "Use your previous investigation skills to recover the final flag.",
     objective: "Investigate clues and recover the final flag.",
     hint: "Combine file, find and strings.",
   },
 ];
 
-// These flags are in the browser practice file system. This is not a
-// tamper-proof challenge environment; browser-delivered files can be inspected.
+// These flags are in the browser practice file system.
+// This is not a tamper-proof challenge environment.
 const PRACTICE_FLAGS: Record<number, string> = {
   1: "HQ{level1_hidden_key}",
   2: "HQ{level2_search_master}",
@@ -126,8 +126,10 @@ Your objective is to find it.
 Useful Linux commands may help you.
 
 ========================================`,
+
     [`${HOME}/level1/notes.txt`]:
       "Nothing useful here...\n\nMaybe the key isn't visible.",
+
     [`${HOME}/level1/.key`]: PRACTICE_FLAGS[1],
 
     [`${HOME}/level2/README.txt`]: `========================================
@@ -168,6 +170,7 @@ message.txt
 Your goal is to recover the key.
 
 ========================================`,
+
     [`${HOME}/level3/message.txt`]:
       "SFF7bGV2ZWwzX2VuY29kZWRfc2VjcmV0fQ==",
 
@@ -195,14 +198,19 @@ Useful commands:
 Recover the hidden key.
 
 ========================================`,
+
     [`${HOME}/level4/evidence/photo.jpg`]:
       "This is just a normal text file pretending to be an image.\nNothing useful here.",
+
     [`${HOME}/level4/evidence/report.txt`]:
       "Security incident report.\n\nNo key is stored in this report.",
+
     [`${HOME}/level4/evidence/backup.dat`]:
       "Backup information:\nSystem backup completed successfully.",
+
     [`${HOME}/level4/evidence/archive.bin`]:
       "Binary archive placeholder.\nNo useful information here.",
+
     [`${HOME}/level4/evidence/mystery`]: `SYSTEM EVIDENCE
 
 The filename was intentionally removed.
@@ -236,6 +244,7 @@ Your objective:
 Recover the FINAL FLAG.
 
 ========================================`,
+
     [`${HOME}/level5/clues/clue1.txt`]: `CLUE 1
 
 The vault isn't where you first look.
@@ -243,6 +252,7 @@ The vault isn't where you first look.
 Search the entire level5 directory.
 
 Look carefully at filenames.`,
+
     [`${HOME}/level5/clues/clue2.txt`]: `CLUE 2
 
 Some files may not be what their names
@@ -254,6 +264,7 @@ file types.
 Remember the command:
 
 file`,
+
     [`${HOME}/level5/clues/clue3.txt`]: `CLUE 3
 
 The final evidence contains readable
@@ -264,6 +275,7 @@ Remember what you learned in Level 4.
 Try:
 
 strings`,
+
     [`${HOME}/level5/archive/backup.dat`]: `ARCHIVE BACKUP
 
 Old system backup.
@@ -271,10 +283,13 @@ Old system backup.
 No final flag is stored here.
 
 Keep investigating.`,
+
     [`${HOME}/level5/final/readme.txt`]:
       "This is not the final flag.\nKeep looking.",
+
     [`${HOME}/level5/final/data.txt`]:
       "Nothing useful here.\nThe vault requires further investigation.",
+
     [`${HOME}/level5/final/vault`]: `========================================
 HACKQUEST FINAL VAULT
 ========================================
@@ -365,7 +380,9 @@ function listFilesInDirectory(path: string): string[] {
 }
 
 function getDirectoryEntries(path: string, showHidden: boolean): string[] {
-  const prefix = path === HOME ? `${HOME}/` : `${path.replace(/\/$/, "")}/`;
+  const prefix =
+    path === HOME ? `${HOME}/` : `${path.replace(/\/$/, "")}/`;
+
   const entries = new Set<string>();
 
   Object.keys(GAME_FILES)
@@ -384,7 +401,9 @@ function getDirectoryEntries(path: string, showHidden: boolean): string[] {
 
 function wildcardToRegExp(pattern: string): RegExp {
   const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`^${escaped.replace(/\*/g, ".*").replace(/\?/g, ".")}$`);
+  return new RegExp(
+    `^${escaped.replace(/\*/g, ".*").replace(/\?/g, ".")}$`,
+  );
 }
 
 function expandFileArgument(
@@ -472,6 +491,7 @@ function executeCommand(
   if (cmd === "clear") return { output: [], clear: true };
   if (cmd === "whoami") return { output: ["player"] };
   if (cmd === "pwd") return { output: [cwd] };
+
   if (cmd === "uname") {
     return { output: ["Linux hackquest 6.0.0 browser-practice"] };
   }
@@ -484,10 +504,13 @@ function executeCommand(
     if (!currentLevel || currentLevel > 5) {
       return fail("Navigate to a level directory before submitting a flag.");
     }
+
     if (currentLevel > completedLevels + 1) {
       return fail("Complete the previous level before submitting this one.");
     }
+
     if (!submittedFlag) return fail("Usage: submit <flag>");
+
     if (currentLevel <= completedLevels) {
       return fail("This level has already been completed.");
     }
@@ -504,6 +527,7 @@ function executeCommand(
     if (!checkAccess(target)) {
       return fail("Permission denied: complete the previous level first.");
     }
+
     if (!isDirectory(target)) {
       return fail(`cd: ${args[0] ?? target}: No such directory`);
     }
@@ -516,13 +540,22 @@ function executeCommand(
     const targetArgument = args.find((argument) => !argument.startsWith("-"));
     const target = resolveFile(targetArgument ?? ".");
 
-    if (!checkAccess(target)) return fail("Permission denied: this level is locked.");
-    if (GAME_FILES[target] !== undefined) return fail(`ls: ${target}: Not a directory`);
+    if (!checkAccess(target)) {
+      return fail("Permission denied: this level is locked.");
+    }
+
+    if (GAME_FILES[target] !== undefined) {
+      return fail(`ls: ${target}: Not a directory`);
+    }
+
     if (!isDirectory(target)) {
-      return fail(`ls: cannot access '${targetArgument ?? "."}': No such directory`);
+      return fail(
+        `ls: cannot access '${targetArgument ?? "."}': No such directory`,
+      );
     }
 
     const entries = getDirectoryEntries(target, showHidden);
+
     return { output: entries.length ? entries : ["Directory is empty."] };
   }
 
@@ -533,6 +566,7 @@ function executeCommand(
 
     for (const argument of args) {
       const paths = expandFileArgument(argument, cwd);
+
       if (!paths.length) {
         output.push(`cat: ${argument}: No such file or directory`);
         continue;
@@ -555,21 +589,33 @@ function executeCommand(
   if (cmd === "find") {
     const nameIndex = args.indexOf("-name");
     const pattern = nameIndex >= 0 ? args[nameIndex + 1] : undefined;
+
     const targetArgument =
       args.find(
         (argument, index) =>
           !argument.startsWith("-") && index !== nameIndex + 1,
       ) ?? ".";
+
     const target = resolveFile(targetArgument);
 
-    if (!checkAccess(target)) return fail("Permission denied: this level is locked.");
-    if (!isDirectory(target)) return fail(`find: '${targetArgument}': No such directory`);
+    if (!checkAccess(target)) {
+      return fail("Permission denied: this level is locked.");
+    }
+
+    if (!isDirectory(target)) {
+      return fail(`find: '${targetArgument}': No such directory`);
+    }
 
     const matcher = pattern ? wildcardToRegExp(pattern) : null;
+
     const found = listFilesInDirectory(target)
-      .filter((file) => !matcher || matcher.test(file.split("/").pop() ?? ""))
+      .filter(
+        (file) =>
+          !matcher || matcher.test(file.split("/").pop() ?? ""),
+      )
       .map((file) => {
         const relative = file.slice(target.length);
+
         return targetArgument === "."
           ? `.${relative}`
           : `${targetArgument.replace(/\/$/, "")}${relative}`;
@@ -581,9 +627,11 @@ function executeCommand(
   if (cmd === "grep") {
     const recursive = args.includes("-R") || args.includes("-r");
     const ignoreCase = args.includes("-i");
+
     const searchArguments = args.filter(
       (argument) => !["-R", "-r", "-n", "-i"].includes(argument),
     );
+
     const needle = searchArguments[0];
     const targetArgument = searchArguments[1] ?? ".";
 
@@ -596,6 +644,7 @@ function executeCommand(
       filesToSearch = expandedTargets;
     } else {
       const target = expandedTargets[0] ?? resolveFile(targetArgument);
+
       if (!checkAccess(target)) {
         return fail("Permission denied: this level is locked.");
       }
@@ -617,12 +666,14 @@ function executeCommand(
 
     for (const file of filesToSearch) {
       if (!checkAccess(file)) continue;
+
       const content = GAME_FILES[file];
       if (content === undefined) continue;
 
       content.split("\n").forEach((line, index) => {
         const sourceLine = ignoreCase ? line.toLowerCase() : line;
         const searchText = ignoreCase ? needle.toLowerCase() : needle;
+
         if (sourceLine.includes(searchText)) {
           matches.push(`${file}:${index + 1}:${line}`);
         }
@@ -636,12 +687,18 @@ function executeCommand(
     const decode = args.includes("-d") || args.includes("--decode");
     const targetArgument = args[args.length - 1];
 
-    if (!decode || !targetArgument) return fail("Usage: base64 -d <filename>");
+    if (!decode || !targetArgument) {
+      return fail("Usage: base64 -d <filename>");
+    }
 
     const path = resolveFile(targetArgument);
-    if (!checkAccess(path)) return fail("Permission denied: this level is locked.");
+
+    if (!checkAccess(path)) {
+      return fail("Permission denied: this level is locked.");
+    }
 
     const content = GAME_FILES[path];
+
     if (content === undefined) {
       return fail(`base64: ${targetArgument}: No such file or directory`);
     }
@@ -660,6 +717,7 @@ function executeCommand(
 
     for (const argument of args) {
       const paths = expandFileArgument(argument, cwd);
+
       if (!paths.length) {
         results.push(`${argument}: No such file or directory`);
         continue;
@@ -672,6 +730,7 @@ function executeCommand(
         }
 
         const content = GAME_FILES[path];
+
         if (content === undefined) {
           results.push(`${argument}: No such file or directory`);
           continue;
@@ -679,12 +738,14 @@ function executeCommand(
 
         if (cmd === "file") {
           const filename = path.split("/").pop() ?? argument;
+
           const type =
             filename.endsWith(".jpg") ||
             filename.endsWith(".bin") ||
             filename.endsWith(".dat")
               ? "ASCII text (misleading file extension)"
               : "ASCII text";
+
           results.push(`${argument}: ${type}`);
         } else {
           results.push(
@@ -698,11 +759,15 @@ function executeCommand(
   }
 
   if (cmd === "tree") {
-    const files = listFilesInDirectory(cwd).map((file) => file.slice(cwd.length + 1));
+    const files = listFilesInDirectory(cwd).map((file) =>
+      file.slice(cwd.length + 1),
+    );
+
     const folders = new Set<string>();
 
     for (const file of files) {
       const parts = file.split("/");
+
       for (let index = 1; index < parts.length; index += 1) {
         folders.add(`${parts.slice(0, index).join("/")}/`);
       }
@@ -721,7 +786,9 @@ function executeCommand(
     return fail("Command history is not available in this practice terminal.");
   }
 
-  return fail(`bash: ${cmd}: command not found. Type 'help' to see supported commands.`);
+  return fail(
+    `bash: ${cmd}: command not found. Type 'help' to see supported commands.`,
+  );
 }
 
 export default function CybersecurityAcademy() {
@@ -739,18 +806,23 @@ export default function CybersecurityAcademy() {
   const [command, setCommand] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
   const [viewportOffsetTop, setViewportOffsetTop] = useState(0);
+
   const [progressLoading, setProgressLoading] = useState(true);
   const [progressError, setProgressError] = useState("");
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState("");
+
   const [certificateDownloading, setCertificateDownloading] = useState(false);
   const [certificateDownloadError, setCertificateDownloadError] = useState("");
-  const [certificatePreviewBlob, setCertificatePreviewBlob] = useState<Blob | null>(null);
-  const [certificatePreviewUrl, setCertificatePreviewUrl] = useState<string | null>(null);
+  const [certificatePreviewBlob, setCertificatePreviewBlob] =
+    useState<Blob | null>(null);
+  const [certificatePreviewUrl, setCertificatePreviewUrl] =
+    useState<string | null>(null);
 
   const [output, setOutput] = useState<string[]>([
     "╔══════════════════════════════════════╗",
@@ -803,8 +875,9 @@ export default function CybersecurityAcademy() {
     };
   }, [certificatePreviewBlob]);
 
-  // Resize the fixed terminal against the visible viewport. On mobile browsers,
-  // visualViewport.height usually shrinks when the on-screen keyboard opens.
+  // Fullscreen viewport handling.
+  // Do not listen to visualViewport scroll events: mobile keyboard movement
+  // can fire these repeatedly and cause unnecessary layout changes.
   useEffect(() => {
     if (!isFullscreen) {
       setViewportHeight(null);
@@ -813,23 +886,29 @@ export default function CybersecurityAcademy() {
     }
 
     const viewport = window.visualViewport;
+
     const previousBodyOverflow = document.body.style.overflow;
     const previousHtmlOverflow = document.documentElement.style.overflow;
     const previousBodyOverscroll = document.body.style.overscrollBehavior;
 
     const updateViewport = () => {
-      setViewportHeight(Math.round(viewport?.height ?? window.innerHeight));
+      setViewportHeight(
+        Math.round(viewport?.height ?? window.innerHeight),
+      );
+
+      // Read offset only when the viewport resizes.
+      // Do not update it on keyboard-induced viewport scrolling.
       setViewportOffsetTop(Math.round(viewport?.offsetTop ?? 0));
     };
 
     updateViewport();
+
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
     document.body.style.overscrollBehavior = "none";
 
     window.addEventListener("resize", updateViewport);
     viewport?.addEventListener("resize", updateViewport);
-    viewport?.addEventListener("scroll", updateViewport);
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -847,7 +926,7 @@ export default function CybersecurityAcademy() {
       window.removeEventListener("resize", updateViewport);
       window.removeEventListener("keydown", handleKeyDown);
       viewport?.removeEventListener("resize", updateViewport);
-      viewport?.removeEventListener("scroll", updateViewport);
+
       document.body.style.overflow = previousBodyOverflow;
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.body.style.overscrollBehavior = previousBodyOverscroll;
@@ -877,7 +956,10 @@ export default function CybersecurityAcademy() {
       }
 
       try {
-        const { data, error } = await supabase.rpc("get_my_hackquest_progress");
+        const { data, error } = await supabase.rpc(
+          "get_my_hackquest_progress",
+        );
+
         if (cancelled) return;
 
         if (error) {
@@ -889,20 +971,30 @@ export default function CybersecurityAcademy() {
         const progress = data as OfficialProgress | null;
         const completed = Number(progress?.completed_levels ?? 0);
 
-        if (!Number.isInteger(completed) || completed < 0 || completed > 5) {
-          setProgressError("The server returned an invalid progress value.");
+        if (
+          !Number.isInteger(completed) ||
+          completed < 0 ||
+          completed > 5
+        ) {
+          setProgressError(
+            "The server returned an invalid progress value.",
+          );
           setProgressLoading(false);
           return;
         }
 
         setCompletedLevels(completed);
+
         const nextLevel = Math.min(5, completed + 1);
+
         setActiveLevel(nextLevel);
         setCwd(`${HOME}/level${nextLevel}`);
         setProgressLoading(false);
       } catch {
         if (!cancelled) {
-          setProgressError("Could not load official progress from Supabase.");
+          setProgressError(
+            "Could not load official progress from Supabase.",
+          );
           setProgressLoading(false);
         }
       }
@@ -922,7 +1014,9 @@ export default function CybersecurityAcademy() {
       profile.account_status !== "active"
     ) {
       setLeaderboard([]);
-      setLeaderboardError("Sign in with an active student account to view the scoreboard.");
+      setLeaderboardError(
+        "Sign in with an active student account to view the scoreboard.",
+      );
       return;
     }
 
@@ -930,17 +1024,24 @@ export default function CybersecurityAcademy() {
     setLeaderboardError("");
 
     try {
-      const { data, error } = await supabase.rpc("get_hackquest_leaderboard_v2");
+      const { data, error } = await supabase.rpc(
+        "get_hackquest_leaderboard_v2",
+      );
 
       if (error) {
         setLeaderboardError(error.message);
         return;
       }
 
-      const rows = Array.isArray(data) ? (data as LeaderboardEntry[]) : [];
+      const rows = Array.isArray(data)
+        ? (data as LeaderboardEntry[])
+        : [];
+
       setLeaderboard(rows);
     } catch {
-      setLeaderboardError("Could not contact the competition server.");
+      setLeaderboardError(
+        "Could not contact the competition server.",
+      );
     } finally {
       setLeaderboardLoading(false);
     }
@@ -948,30 +1049,39 @@ export default function CybersecurityAcademy() {
 
   useEffect(() => {
     if (activeTab !== "scoreboard" || authLoading) return;
+
     void fetchLeaderboard();
   }, [activeTab, authLoading, fetchLeaderboard]);
 
+  // Auto-scroll only when terminal output changes.
+  // Viewport resizing from the mobile keyboard must NOT trigger scrolling.
   useEffect(() => {
-    if (terminalRef.current) {
-      terminalRef.current.scrollTop = terminalRef.current.scrollHeight;
-    }
-  }, [output, isFullscreen, viewportHeight]);
+    const terminal = terminalRef.current;
+
+    if (!terminal) return;
+
+    terminal.scrollTop = terminal.scrollHeight;
+  }, [output, isFullscreen]);
 
   const score = completedLevels * 100;
   const progressPercent = (completedLevels / 5) * 100;
 
   const studentName = profile
-    ? [profile.first_name, profile.middle_name, profile.last_name]
+    ? [
+        profile.first_name,
+        profile.middle_name,
+        profile.last_name,
+      ]
         .filter((part) => part?.trim())
         .join(" ")
         .trim() || "Student"
     : "Student";
 
-  // Certificate access is based only on the progress returned by the authenticated
-  // Supabase RPC. A profile name is displayed automatically; there is no name input.
   const certificateUnlocked =
-    isEligibleStudent && !progressLoading && !progressError && completedLevels === 5;
-
+    isEligibleStudent &&
+    !progressLoading &&
+    !progressError &&
+    completedLevels === 5;
 
   async function previewHackQuestCertificate() {
     if (!certificateUnlocked || certificateDownloading) return;
@@ -988,14 +1098,19 @@ export default function CybersecurityAcademy() {
       } = await supabase.auth.getSession();
 
       if (sessionError || !session?.access_token) {
-        throw new Error("Your session has expired. Please sign in again.");
+        throw new Error(
+          "Your session has expired. Please sign in again.",
+        );
       }
 
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+      const publishableKey =
+        import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
       if (!supabaseUrl || !publishableKey) {
-        throw new Error("CampusFlow Supabase configuration is missing.");
+        throw new Error(
+          "CampusFlow Supabase configuration is missing.",
+        );
       }
 
       const response = await fetch(
@@ -1016,7 +1131,10 @@ export default function CybersecurityAcademy() {
         let message = `Certificate request failed (${response.status}).`;
 
         try {
-          const payload = (await response.json()) as { error?: string };
+          const payload = (await response.json()) as {
+            error?: string;
+          };
+
           if (payload.error) message = payload.error;
         } catch {
           // Keep the generic HTTP error if the response is not JSON.
@@ -1029,13 +1147,17 @@ export default function CybersecurityAcademy() {
         response.headers.get("content-type")?.toLowerCase() ?? "";
 
       if (!contentType.includes("application/pdf")) {
-        throw new Error("The certificate service did not return a PDF file.");
+        throw new Error(
+          "The certificate service did not return a PDF file.",
+        );
       }
 
       const pdfBlob = await response.blob();
 
       if (pdfBlob.size === 0 || pdfBlob.type !== "application/pdf") {
-        throw new Error("The generated certificate PDF is empty or invalid.");
+        throw new Error(
+          "The generated certificate PDF is empty or invalid.",
+        );
       }
 
       setCertificatePreviewBlob(pdfBlob);
@@ -1060,16 +1182,18 @@ export default function CybersecurityAcademy() {
     if (!certificatePreviewBlob) return;
 
     const filename = "CampusFlow-HackQuest-Certificate.pdf";
-    const pdfFile = new File([certificatePreviewBlob], filename, {
-      type: "application/pdf",
-    });
+
+    const pdfFile = new File(
+      [certificatePreviewBlob],
+      filename,
+      { type: "application/pdf" },
+    );
 
     const isMobile =
       /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      (navigator.platform === "MacIntel" &&
+        navigator.maxTouchPoints > 1);
 
-    // Prefer the native share sheet on mobile so users can save the PDF to Files
-    // (iPhone/iPad) or a compatible destination (Android).
     const fileShareNavigator = navigator as unknown as {
       canShare?: (data: { files: File[] }) => boolean;
       share?: (data: {
@@ -1091,18 +1215,24 @@ export default function CybersecurityAcademy() {
             title: "CampusFlow HackQuest Certificate",
             text: "My HackQuest Certificate of Achievement",
           });
+
           return;
         }
       } catch (error) {
-        // Closing the native share sheet is an intentional user action.
-        if (error instanceof Error && error.name === "AbortError") return;
-        console.warn("Native PDF sharing failed; using browser download.", error);
+        if (error instanceof Error && error.name === "AbortError") {
+          return;
+        }
+
+        console.warn(
+          "Native PDF sharing failed; using browser download.",
+          error,
+        );
       }
     }
 
-    // Fallback for desktop and mobile browsers without file-sharing support.
     const objectUrl = URL.createObjectURL(certificatePreviewBlob);
     const downloadLink = document.createElement("a");
+
     downloadLink.href = objectUrl;
     downloadLink.download = filename;
     downloadLink.style.display = "none";
@@ -1127,13 +1257,24 @@ export default function CybersecurityAcademy() {
     if (result.clear) {
       setOutput([]);
       setCommand("");
-      inputRef.current?.focus();
+
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
+
       return;
     }
 
-    const prompt = `player@hackquest:${cwd.replace(HOME, "~")}$ ${typed}`;
+    const prompt =
+      `player@hackquest:${cwd.replace(HOME, "~")}$ ${typed}`;
+
     setCommand("");
-    setOutput((previous) => [...previous, prompt, ...result.output, ""]);
+    setOutput((previous) => [
+      ...previous,
+      prompt,
+      ...result.output,
+      "",
+    ]);
 
     if (result.submitFlag) {
       const levelMatch = cwd.match(/\/level(\d+)$/);
@@ -1151,10 +1292,13 @@ export default function CybersecurityAcademy() {
       setIsSubmitting(true);
 
       try {
-        const { data, error } = await supabase.rpc("submit_hackquest_flag", {
-          p_level: currentLevel,
-          p_flag: result.submitFlag,
-        });
+        const { data, error } = await supabase.rpc(
+          "submit_hackquest_flag",
+          {
+            p_level: currentLevel,
+            p_flag: result.submitFlag,
+          },
+        );
 
         if (error) {
           setOutput((previous) => [
@@ -1185,7 +1329,9 @@ export default function CybersecurityAcademy() {
         }
 
         setCompletedLevels(serverCompleted);
+
         const nextLevel = Math.min(5, serverCompleted + 1);
+
         setActiveLevel(nextLevel);
         setCwd(`${HOME}/level${nextLevel}`);
         setProgressError("");
@@ -1220,9 +1366,18 @@ export default function CybersecurityAcademy() {
 
     if (result.directory) {
       setCwd(result.directory);
+
       const levelMatch = result.directory.match(/\/level(\d+)$/);
-      if (levelMatch) setActiveLevel(Number(levelMatch[1]));
+
+      if (levelMatch) {
+        setActiveLevel(Number(levelMatch[1]));
+      }
     }
+
+    // Keep the command field ready for the next command.
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   }
 
   function selectLevel(level: number) {
@@ -1230,6 +1385,7 @@ export default function CybersecurityAcademy() {
 
     setActiveLevel(level);
     setCwd(`${HOME}/level${level}`);
+
     setOutput([
       `HACKQUEST — LEVEL ${level}`,
       LEVELS[level - 1].title.toUpperCase(),
@@ -1237,11 +1393,15 @@ export default function CybersecurityAcademy() {
       "Type 'cat README.txt' to read the mission.",
       "",
     ]);
-    inputRef.current?.focus();
+
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   }
 
   function resetTerminal() {
     setCwd(`${HOME}/level${activeLevel}`);
+
     setOutput([
       "HACKQUEST PRACTICE TERMINAL",
       `LEVEL ${activeLevel} — ${LEVELS[activeLevel - 1].title}`,
@@ -1250,8 +1410,12 @@ export default function CybersecurityAcademy() {
       "Type 'help' for supported commands.",
       "",
     ]);
+
     setCommand("");
-    inputRef.current?.focus();
+
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   }
 
   function toggleFullscreen() {
@@ -1290,8 +1454,8 @@ export default function CybersecurityAcademy() {
             </h1>
 
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">
-              Practice Linux fundamentals and cybersecurity investigation through
-              the five HackQuest missions.
+              Practice Linux fundamentals and cybersecurity investigation
+              through the five HackQuest missions.
             </p>
           </div>
 
@@ -1299,8 +1463,11 @@ export default function CybersecurityAcademy() {
             <div className="rounded-lg bg-emerald-400/15 p-3 text-emerald-300">
               <Trophy size={25} />
             </div>
+
             <div>
-              <p className="text-xs text-slate-400">Official competition points</p>
+              <p className="text-xs text-slate-400">
+                Official competition points
+              </p>
               <p className="text-2xl font-bold">{score}</p>
               <p className="text-xs text-slate-400">
                 {completedLevels}/5 levels completed
@@ -1317,12 +1484,16 @@ export default function CybersecurityAcademy() {
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
               Your HackQuest progress
             </h2>
+
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Complete missions to unlock the next level.
             </p>
           </div>
+
           <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
-            {progressLoading ? "Loading…" : `${Math.round(progressPercent)}%`}
+            {progressLoading
+              ? "Loading…"
+              : `${Math.round(progressPercent)}%`}
           </span>
         </div>
 
@@ -1357,13 +1528,19 @@ export default function CybersecurityAcademy() {
                 : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
             }`}
           >
-            {certificateUnlocked ? <Trophy size={21} /> : <Lock size={21} />}
+            {certificateUnlocked ? (
+              <Trophy size={21} />
+            ) : (
+              <Lock size={21} />
+            )}
           </div>
+
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-semibold text-slate-900 dark:text-white">
                 HackQuest certificate of completion
               </h2>
+
               <span
                 className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
                   certificateUnlocked
@@ -1382,17 +1559,21 @@ export default function CybersecurityAcademy() {
             {certificateUnlocked ? (
               <>
                 <p className="mt-2 text-sm leading-6 text-emerald-900 dark:text-emerald-200">
-                  All five HackQuest levels are recorded as complete for this signed-in
-                  student account.
+                  All five HackQuest levels are recorded as complete for
+                  this signed-in student account.
                 </p>
+
                 <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">
                   Certificate recipient: <strong>{studentName}</strong>
                 </p>
+
                 <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-400">
-                  Your certificate is generated by CampusFlow as a PDF. The server uses
-                  your authenticated account and the full name saved in your CampusFlow
-                  profile. You cannot enter or request another student’s name.
+                  Your certificate is generated by CampusFlow as a PDF.
+                  The server uses your authenticated account and the full
+                  name saved in your CampusFlow profile. You cannot enter
+                  or request another student’s name.
                 </p>
+
                 <button
                   type="button"
                   onClick={() => void previewHackQuestCertificate()}
@@ -1404,10 +1585,17 @@ export default function CybersecurityAcademy() {
                   ) : (
                     <Eye size={17} />
                   )}
-                  {certificateDownloading ? "Generating preview…" : "Preview certificate"}
+
+                  {certificateDownloading
+                    ? "Generating preview…"
+                    : "Preview certificate"}
                 </button>
+
                 {certificateDownloadError && (
-                  <p role="alert" className="mt-3 text-xs font-medium text-red-600 dark:text-red-400">
+                  <p
+                    role="alert"
+                    className="mt-3 text-xs font-medium text-red-600 dark:text-red-400"
+                  >
                     {certificateDownloadError}
                   </p>
                 )}
@@ -1415,13 +1603,17 @@ export default function CybersecurityAcademy() {
             ) : (
               <>
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Complete all five HackQuest levels to unlock your personalized
-                  certificate.
+                  Complete all five HackQuest levels to unlock your
+                  personalized certificate.
                 </p>
+
                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                  Current progress: {progressLoading ? "Checking with server…" : `${completedLevels}/5 levels`}.
-                  {" "}The certificate stays locked until Supabase confirms 5/5 completion
-                  for your signed-in account.
+                  Current progress:{" "}
+                  {progressLoading
+                    ? "Checking with server…"
+                    : `${completedLevels}/5 levels`}
+                  . The certificate stays locked until Supabase confirms
+                  5/5 completion for your signed-in account.
                 </p>
               </>
             )}
@@ -1431,15 +1623,29 @@ export default function CybersecurityAcademy() {
 
       {/* TABS */}
       <div className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-        <button type="button" onClick={() => setActiveTab("hackquest")} className={tabClass("hackquest")}>
+        <button
+          type="button"
+          onClick={() => setActiveTab("hackquest")}
+          className={tabClass("hackquest")}
+        >
           <Terminal size={17} />
           HackQuest
         </button>
-        <button type="button" onClick={() => setActiveTab("scoreboard")} className={tabClass("scoreboard")}>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("scoreboard")}
+          className={tabClass("scoreboard")}
+        >
           <Trophy size={17} />
           Scoreboard
         </button>
-        <button type="button" onClick={() => setActiveTab("learning")} className={tabClass("learning")}>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("learning")}
+          className={tabClass("learning")}
+        >
           <BookOpen size={17} />
           Learning
         </button>
@@ -1453,10 +1659,12 @@ export default function CybersecurityAcademy() {
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 HackQuest missions
               </h2>
+
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Five levels from your original HackQuest game.
               </p>
             </div>
+
             <span className="inline-flex w-fit items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
               <CircleHelp size={14} />
               Browser practice environment
@@ -1475,7 +1683,8 @@ export default function CybersecurityAcademy() {
             <div className="space-y-2">
               {LEVELS.map((level) => {
                 const isComplete = level.id <= completedLevels;
-                const isLocked = level.id > completedLevels + 1 || progressLoading;
+                const isLocked =
+                  level.id > completedLevels + 1 || progressLoading;
                 const isActive = activeLevel === level.id;
 
                 return (
@@ -1513,12 +1722,18 @@ export default function CybersecurityAcademy() {
                         <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                           {level.title}
                         </p>
+
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                           {level.difficulty}
                         </p>
                       </div>
 
-                      {isActive && <ChevronRight size={17} className="text-emerald-600" />}
+                      {isActive && (
+                        <ChevronRight
+                          size={17}
+                          className="text-emerald-600"
+                        />
+                      )}
                     </div>
                   </button>
                 );
@@ -1552,6 +1767,7 @@ export default function CybersecurityAcademy() {
                     <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
                   </div>
+
                   <span className="truncate text-xs font-medium text-slate-300">
                     player@hackquest: {LEVELS[activeLevel - 1].title}
                   </span>
@@ -1576,10 +1792,19 @@ export default function CybersecurityAcademy() {
                     type="button"
                     onClick={toggleFullscreen}
                     className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-slate-300 transition hover:bg-white/10 hover:text-white"
-                    title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-                    aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                    title={
+                      isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+                    }
+                    aria-label={
+                      isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+                    }
                   >
-                    {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+                    {isFullscreen ? (
+                      <Minimize2 size={17} />
+                    ) : (
+                      <Maximize2 size={17} />
+                    )}
+
                     <span className="text-xs sm:hidden">
                       {isFullscreen ? "Exit" : "Full screen"}
                     </span>
@@ -1594,7 +1819,10 @@ export default function CybersecurityAcademy() {
                 className={`min-h-0 overflow-y-auto overscroll-contain px-4 py-4 font-mono text-[12px] leading-6 text-emerald-100 sm:text-[13px] ${
                   isFullscreen ? "flex-1" : "h-[360px] sm:h-[430px]"
                 }`}
-                style={{ WebkitOverflowScrolling: "touch" }}
+                style={{
+                  WebkitOverflowScrolling: "touch",
+                  overflowAnchor: "none",
+                }}
                 role="log"
                 aria-live="polite"
                 aria-label="HackQuest terminal output"
@@ -1607,7 +1835,8 @@ export default function CybersecurityAcademy() {
                         ? "font-semibold text-emerald-400"
                         : line.includes("ACCEPTED!")
                           ? "font-bold text-yellow-300"
-                          : line.startsWith("bash:") || line.startsWith("Submission rejected:")
+                          : line.startsWith("bash:") ||
+                              line.startsWith("Submission rejected:")
                             ? "text-red-300"
                             : "text-slate-200"
                     }`}
@@ -1617,12 +1846,14 @@ export default function CybersecurityAcademy() {
                 ))}
               </div>
 
-              {/* COMMAND INPUT — flex-shrink-0 keeps it above the keyboard */}
+              {/* COMMAND INPUT */}
               <form
                 onSubmit={runCommand}
                 className="sticky bottom-0 flex shrink-0 items-center gap-2 border-t border-white/10 bg-slate-900 px-3 py-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
               >
-                <span className="shrink-0 font-mono text-xs font-bold text-emerald-400">$</span>
+                <span className="shrink-0 font-mono text-xs font-bold text-emerald-400">
+                  $
+                </span>
 
                 <input
                   ref={inputRef}
@@ -1640,8 +1871,18 @@ export default function CybersecurityAcademy() {
                         ? "Submitting flag…"
                         : "Enter a Linux command…"
                   }
-                  disabled={progressLoading || isSubmitting || !isEligibleStudent}
-                  className="min-w-0 flex-1 bg-transparent font-mono text-sm text-white outline-none placeholder:text-slate-500 disabled:opacity-50"
+                  disabled={
+                    progressLoading ||
+                    isSubmitting ||
+                    !isEligibleStudent
+                  }
+                  className="min-w-0 flex-1 bg-transparent font-mono text-sm text-white caret-white outline-none placeholder:text-slate-500 disabled:opacity-50"
+                  style={{
+                    color: "#FFFFFF",
+                    WebkitTextFillColor: "#FFFFFF",
+                    caretColor: "#FFFFFF",
+                    opacity: 1,
+                  }}
                 />
 
                 <button
@@ -1659,6 +1900,7 @@ export default function CybersecurityAcademy() {
                   ) : (
                     <Play size={14} />
                   )}
+
                   {isSubmitting ? "Submitting" : "Run"}
                 </button>
               </form>
@@ -1670,10 +1912,12 @@ export default function CybersecurityAcademy() {
             <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-2 flex items-center gap-2">
                 <Flag size={17} className="text-emerald-500" />
+
                 <h3 className="font-semibold text-slate-900 dark:text-white">
                   Mission objective
                 </h3>
               </div>
+
               <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
                 {LEVELS[activeLevel - 1].objective}
               </p>
@@ -1682,10 +1926,12 @@ export default function CybersecurityAcademy() {
             <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-2 flex items-center gap-2">
                 <CircleHelp size={17} className="text-amber-500" />
+
                 <h3 className="font-semibold text-slate-900 dark:text-white">
                   Mission hint
                 </h3>
               </div>
+
               <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
                 {LEVELS[activeLevel - 1].hint}
               </p>
@@ -1694,17 +1940,23 @@ export default function CybersecurityAcademy() {
 
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
             <div className="flex gap-3">
-              <Command size={19} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-400" />
+              <Command
+                size={19}
+                className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-400"
+              />
+
               <div>
                 <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                   Browser practice environment notice
                 </p>
+
                 <p className="mt-1 text-xs leading-5 text-amber-800 dark:text-amber-300">
-                  This terminal simulates selected Linux commands against a virtual
-                  HackQuest file system. It does not run a real Linux shell or execute
-                  the original Bash scripts. Official scores are stored in Supabase,
-                  but the simulated files and flags are delivered to the browser and
-                  can be inspected or modified. This is suitable for a practice
+                  This terminal simulates selected Linux commands against
+                  a virtual HackQuest file system. It does not run a real
+                  Linux shell or execute the original Bash scripts.
+                  Official scores are stored in Supabase, but the simulated
+                  files and flags are delivered to the browser and can be
+                  inspected or modified. This is suitable for a practice
                   leaderboard, not a cheat-proof competition.
                 </p>
               </div>
@@ -1721,6 +1973,7 @@ export default function CybersecurityAcademy() {
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 HackQuest Scoreboard
               </h2>
+
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Campus-wide rankings based on official Supabase scores.
               </p>
@@ -1732,7 +1985,11 @@ export default function CybersecurityAcademy() {
               disabled={leaderboardLoading}
               className="inline-flex w-fit items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
             >
-              <RefreshCw size={15} className={leaderboardLoading ? "animate-spin" : ""} />
+              <RefreshCw
+                size={15}
+                className={leaderboardLoading ? "animate-spin" : ""}
+              />
+
               Refresh rankings
             </button>
           </div>
@@ -1740,7 +1997,11 @@ export default function CybersecurityAcademy() {
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <Trophy className="mb-3 text-amber-500" size={22} />
-              <p className="text-xs text-slate-500 dark:text-slate-400">Your official points</p>
+
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Your official points
+              </p>
+
               <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
                 {progressLoading ? "—" : score}
               </p>
@@ -1748,7 +2009,11 @@ export default function CybersecurityAcademy() {
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <CheckCircle2 className="mb-3 text-emerald-500" size={22} />
-              <p className="text-xs text-slate-500 dark:text-slate-400">Levels completed</p>
+
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Levels completed
+              </p>
+
               <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
                 {progressLoading ? "—" : `${completedLevels}/5`}
               </p>
@@ -1756,7 +2021,11 @@ export default function CybersecurityAcademy() {
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
               <Flag className="mb-3 text-blue-500" size={22} />
-              <p className="text-xs text-slate-500 dark:text-slate-400">Remaining levels</p>
+
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Remaining levels
+              </p>
+
               <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
                 {progressLoading ? "—" : 5 - completedLevels}
               </p>
@@ -1769,11 +2038,13 @@ export default function CybersecurityAcademy() {
                 <h3 className="font-semibold text-slate-900 dark:text-white">
                   Competition rankings
                 </h3>
+
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {studentName} · {leaderboard.length} ranked participant
                   {leaderboard.length === 1 ? "" : "s"}
                 </p>
               </div>
+
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 Maximum 100 entries
               </span>
@@ -1788,17 +2059,26 @@ export default function CybersecurityAcademy() {
                 Loading campus rankings…
               </div>
             ) : leaderboardError && leaderboard.length === 0 ? (
-              <div className="p-6 text-sm text-red-600 dark:text-red-400" role="alert">
+              <div
+                className="p-6 text-sm text-red-600 dark:text-red-400"
+                role="alert"
+              >
                 Could not load scoreboard: {leaderboardError}
               </div>
             ) : leaderboard.length === 0 ? (
               <div className="p-8 text-center">
-                <Trophy className="mx-auto mb-3 text-slate-300 dark:text-slate-600" size={30} />
+                <Trophy
+                  className="mx-auto mb-3 text-slate-300 dark:text-slate-600"
+                  size={30}
+                />
+
                 <p className="font-semibold text-slate-800 dark:text-slate-200">
                   No scores yet
                 </p>
+
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Complete the first HackQuest level to appear on the leaderboard.
+                  Complete the first HackQuest level to appear on the
+                  leaderboard.
                 </p>
               </div>
             ) : (
@@ -1808,70 +2088,83 @@ export default function CybersecurityAcademy() {
                     className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-200"
                     role="status"
                   >
-                    Refresh failed. Showing the last successfully loaded rankings.
-                    {" "}{leaderboardError}
+                    Refresh failed. Showing the last successfully loaded
+                    rankings. {leaderboardError}
                   </div>
                 )}
-                <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">Rank</th>
-                      <th className="px-4 py-3 font-semibold">Student</th>
-                      <th className="px-4 py-3 font-semibold">Progress</th>
-                      <th className="px-4 py-3 text-right font-semibold">Points</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leaderboard.map((entry) => {
-                      const isCurrentUser = entry.is_current_user === true;
 
-                      return (
-                      <tr
-                        key={entry.rank}
-                        aria-current={isCurrentUser ? "true" : undefined}
-                        className={`border-t border-slate-100 dark:border-slate-800 ${
-                          isCurrentUser
-                            ? "border-l-4 border-l-orange-400 bg-orange-50/90 dark:border-l-orange-400 dark:bg-orange-500/10"
-                            : ""
-                        }`}
-                      >
-                        <td className="px-4 py-4">
-                          <span
-                            className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-xs font-bold ${
-                              entry.rank === 1
-                                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
-                                : entry.rank === 2
-                                  ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
-                                  : entry.rank === 3
-                                    ? "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300"
-                                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[620px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+                      <tr>
+                        <th className="px-4 py-3 font-semibold">Rank</th>
+                        <th className="px-4 py-3 font-semibold">Student</th>
+                        <th className="px-4 py-3 font-semibold">Progress</th>
+                        <th className="px-4 py-3 text-right font-semibold">
+                          Points
+                        </th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {leaderboard.map((entry) => {
+                        const isCurrentUser =
+                          entry.is_current_user === true;
+
+                        return (
+                          <tr
+                            key={entry.rank}
+                            aria-current={
+                              isCurrentUser ? "true" : undefined
+                            }
+                            className={`border-t border-slate-100 dark:border-slate-800 ${
+                              isCurrentUser
+                                ? "border-l-4 border-l-orange-400 bg-orange-50/90 dark:border-l-orange-400 dark:bg-orange-500/10"
+                                : ""
                             }`}
                           >
-                            {entry.rank}
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 font-medium text-slate-900 dark:text-white">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span>{entry.student_name || "CampusFlow student"}</span>
-                            {isCurrentUser && (
-                              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-orange-800 dark:bg-orange-900/60 dark:text-orange-200">
-                                YOU
+                            <td className="px-4 py-4">
+                              <span
+                                className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-xs font-bold ${
+                                  entry.rank === 1
+                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                    : entry.rank === 2
+                                      ? "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                                      : entry.rank === 3
+                                        ? "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300"
+                                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                }`}
+                              >
+                                {entry.rank}
                               </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-slate-600 dark:text-slate-300">
-                          {entry.completed_levels}/5 levels
-                        </td>
-                        <td className="px-4 py-4 text-right font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                          {entry.points}
-                        </td>
-                      </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            </td>
+
+                            <td className="px-4 py-4 font-medium text-slate-900 dark:text-white">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span>
+                                  {entry.student_name || "CampusFlow student"}
+                                </span>
+
+                                {isCurrentUser && (
+                                  <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-orange-800 dark:bg-orange-900/60 dark:text-orange-200">
+                                    YOU
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-4 text-slate-600 dark:text-slate-300">
+                              {entry.completed_levels}/5 levels
+                            </td>
+
+                            <td className="px-4 py-4 text-right font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                              {entry.points}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </>
             )}
@@ -1881,11 +2174,12 @@ export default function CybersecurityAcademy() {
             <p className="text-sm font-semibold text-blue-900 dark:text-blue-200">
               How scoring works
             </p>
+
             <p className="mt-1 text-xs leading-5 text-blue-800 dark:text-blue-300">
-              Each accepted level awards 100 points. Scores and rankings are stored
-              centrally in Supabase, so students can see the same leaderboard across
-              accounts and devices. The scoreboard displays student names, completed
-              levels and points only.
+              Each accepted level awards 100 points. Scores and rankings
+              are stored centrally in Supabase, so students can see the
+              same leaderboard across accounts and devices. The scoreboard
+              displays student names, completed levels and points only.
             </p>
           </div>
         </div>
@@ -1898,6 +2192,7 @@ export default function CybersecurityAcademy() {
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
               Cybersecurity Learning
             </h2>
+
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Build the skills needed to solve the HackQuest missions.
             </p>
@@ -1908,31 +2203,36 @@ export default function CybersecurityAcademy() {
               {
                 level: "LEVEL 01",
                 title: "Linux Files & Directories",
-                topic: "Hidden files, directories, navigation and permissions.",
+                topic:
+                  "Hidden files, directories, navigation and permissions.",
                 commands: "pwd · ls · ls -la · cd · cat",
               },
               {
                 level: "LEVEL 02",
                 title: "File Searching",
-                topic: "Search directories and locate information inside files.",
+                topic:
+                  "Search directories and locate information inside files.",
                 commands: "find · grep · grep -R",
               },
               {
                 level: "LEVEL 03",
                 title: "Base64 Encoding",
-                topic: "Understand encoded messages and decode Base64 data.",
+                topic:
+                  "Understand encoded messages and decode Base64 data.",
                 commands: "base64 · base64 -d",
               },
               {
                 level: "LEVEL 04",
                 title: "File Identification",
-                topic: "Identify misleading extensions and extract readable data.",
+                topic:
+                  "Identify misleading extensions and extract readable data.",
                 commands: "file · strings",
               },
               {
                 level: "LEVEL 05",
                 title: "Digital Investigation",
-                topic: "Combine searching, reading and evidence investigation.",
+                topic:
+                  "Combine searching, reading and evidence investigation.",
                 commands: "find · cat · file · strings",
               },
             ].map((lesson) => (
@@ -1944,14 +2244,18 @@ export default function CybersecurityAcademy() {
                   <span className="rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-bold tracking-wider text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                     {lesson.level}
                   </span>
+
                   <Code2 size={18} className="text-slate-400" />
                 </div>
+
                 <h3 className="font-semibold text-slate-900 dark:text-white">
                   {lesson.title}
                 </h3>
+
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
                   {lesson.topic}
                 </p>
+
                 <div className="mt-4 rounded-lg bg-slate-100 px-3 py-2 font-mono text-[11px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                   {lesson.commands}
                 </div>
@@ -1961,16 +2265,23 @@ export default function CybersecurityAcademy() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-start gap-3">
-              <BookOpen size={21} className="mt-0.5 shrink-0 text-emerald-500" />
+              <BookOpen
+                size={21}
+                className="mt-0.5 shrink-0 text-emerald-500"
+              />
+
               <div>
                 <h3 className="font-semibold text-slate-900 dark:text-white">
                   Learn by doing
                 </h3>
+
                 <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                  Read the mission instructions, practice the commands in HackQuest
-                  and investigate the files yourself. The goal is to understand why
-                  each command works, not just to recover a flag.
+                  Read the mission instructions, practice the commands in
+                  HackQuest and investigate the files yourself. The goal
+                  is to understand why each command works, not just to
+                  recover a flag.
                 </p>
+
                 <button
                   type="button"
                   onClick={() => setActiveTab("hackquest")}
@@ -1986,6 +2297,7 @@ export default function CybersecurityAcademy() {
         </div>
       )}
 
+      {/* CERTIFICATE PREVIEW */}
       {certificatePreviewBlob && (
         <div
           className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-950/80 p-0 sm:p-4"
@@ -2002,6 +2314,7 @@ export default function CybersecurityAcademy() {
                 >
                   Certificate preview
                 </h2>
+
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   CampusFlow HackQuest
                 </p>
@@ -2014,7 +2327,11 @@ export default function CybersecurityAcademy() {
                   className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 sm:px-4 sm:text-sm"
                 >
                   <Download size={16} />
-                  <span className="hidden sm:inline">Download PDF</span>
+
+                  <span className="hidden sm:inline">
+                    Download PDF
+                  </span>
+
                   <span className="sm:hidden">Save PDF</span>
                 </button>
 
@@ -2024,7 +2341,12 @@ export default function CybersecurityAcademy() {
                   aria-label="Close certificate preview"
                   className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
-                  <span aria-hidden="true" className="text-2xl leading-none">×</span>
+                  <span
+                    aria-hidden="true"
+                    className="text-2xl leading-none"
+                  >
+                    ×
+                  </span>
                 </button>
               </div>
             </header>
@@ -2047,7 +2369,10 @@ export default function CybersecurityAcademy() {
             </main>
 
             <footer className="flex shrink-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-slate-200 bg-white px-4 py-2 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-              <span>Use the PDF viewer controls to navigate or print.</span>
+              <span>
+                Use the PDF viewer controls to navigate or print.
+              </span>
+
               {certificatePreviewUrl && (
                 <a
                   href={certificatePreviewUrl}
